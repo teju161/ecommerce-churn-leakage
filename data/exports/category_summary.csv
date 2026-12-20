@@ -1,0 +1,6 @@
+category,total_orders,gross_subtotal,total_discounts,net_revenue,leak_orders,estimated_leak
+Beauty,248,468252.0,41279.9,412429.0,33,7420.05
+Electronics,239,442761.0,32583.6,394511.1,36,10119.6
+Fashion,230,438270.0,39382.9,384719.75,27,7120.95
+Grocery,253,487747.0,38731.0,436047.75,42,13043.7
+Home & Kitchen,230,408270.0,33682.7,360044.8,27,7270.95
