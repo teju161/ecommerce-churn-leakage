@@ -1,253 +1,460 @@
-const INR = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
-const REVIEW_KEY = "leakage_reviewed_orders_v1";
-const BAR_COLORS = ["#e11d48", "#d97706", "#2563eb", "#0d9488", "#7c3aed", "#059669"];
-
-function parseCSV(text) {
-  const lines = text.trim().split(/\r?\n/);
-  const headers = lines[0].split(",");
-  return lines.slice(1).map((line) => {
-    const vals = line.split(",");
-    return Object.fromEntries(headers.map((h, i) => [h, vals[i] ?? ""]));
-  });
-}
+﻿const STORAGE_KEY = "leakage_reviewed_orders_v1";
 
 const state = {
-  orders: [],
-  leaks: [],
-  churn: [],
-  filteredLeaks: [],
-  activeOrderId: null,
-  reviewed: new Set(JSON.parse(localStorage.getItem(REVIEW_KEY) || "[]")),
+  leakRows: [],
+  churnRows: [],
+  categoryRows: [],
+  search: "",
+  channel: "ALL",
+  category: "ALL",
+  needsReviewOnly: false,
+  activeTab: "leakage",
+  selectedOrderId: null,
+  reviewed: new Set(loadReviewed()),
 };
 
+function loadReviewed() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
 function saveReviewed() {
-  localStorage.setItem(REVIEW_KEY, JSON.stringify([...state.reviewed]));
-}
-
-async function loadData() {
-  const [ordersTxt, leaksTxt, churnTxt] = await Promise.all([
-    fetch("../data/exports/clean_orders.csv").then((r) => r.text()),
-    fetch("../data/exports/revenue_leakage.csv").then((r) => r.text()),
-    fetch("../data/exports/customer_churn.csv").then((r) => r.text()),
-  ]);
-
-  state.orders = parseCSV(ordersTxt);
-  state.leaks = parseCSV(leaksTxt);
-  state.churn = parseCSV(churnTxt);
-
-  populateFilters();
-  render();
-}
-
-function populateFilters() {
-  const channelSel = document.getElementById("channelFilter");
-  const catSel = document.getElementById("categoryFilter");
-  const channels = [...new Set(state.orders.map((r) => r.channel).filter(Boolean))].sort();
-  const categories = [...new Set(state.orders.map((r) => r.category).filter(Boolean))].sort();
-
-  for (const ch of channels) channelSel.add(new Option(ch, ch));
-  for (const cat of categories) catSel.add(new Option(cat, cat));
-}
-
-function matchesSearch(row, q) {
-  if (!q) return true;
-  return (
-    (row.order_id || "").toLowerCase().includes(q) ||
-    (row.customer_id || "").toLowerCase().includes(q) ||
-    (row.category || "").toLowerCase().includes(q)
-  );
-}
-
-function renderBars(leaks, activeCat) {
-  const totals = {};
-  for (const r of leaks) {
-    const cat = r.category || "Other";
-    totals[cat] = (totals[cat] || 0) + (Number(r.unlogged_refund_leak) || 0);
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([...state.reviewed]));
+  } catch {
+    // Ignore storage quota / privacy mode errors
   }
-  const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
-  const maxVal = entries[0]?.[1] || 1;
-  const wrap = document.getElementById("liveBars");
-  wrap.innerHTML = "";
+}
 
-  if (!entries.length) {
-    wrap.innerHTML = `<p class="panel-sub">No leakage rows match the current filter.</p>`;
-    return;
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    const next = text[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        field += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field);
+      field = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && next === "\n") i += 1;
+      row.push(field);
+      if (row.some((cell) => cell.trim() !== "")) rows.push(row);
+      row = [];
+      field = "";
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    if (row.some((cell) => cell.trim() !== "")) rows.push(row);
   }
 
-  entries.forEach(([cat, val], idx) => {
-    const pct = Math.max(4, Math.round((val / maxVal) * 100));
-    const row = document.createElement("div");
-    row.className = `bar-row${activeCat === cat ? " is-selected" : ""}`;
-    row.innerHTML = `
-      <div class="bar-label">${cat}</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${pct}%; background:${BAR_COLORS[idx % BAR_COLORS.length]};"></div></div>
-      <div class="bar-val">${INR.format(val)}</div>
-    `;
-    row.addEventListener("click", () => {
-      const catSel = document.getElementById("categoryFilter");
-      catSel.value = catSel.value === cat ? "ALL" : cat;
-      render();
+  if (!rows.length) return [];
+  const headers = rows[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, "_"));
+  return rows.slice(1).map((cells) => {
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h] = (cells[idx] ?? "").trim();
     });
-    wrap.appendChild(row);
+    return obj;
   });
 }
 
-function render() {
-  const ch = document.getElementById("channelFilter").value;
-  const cat = document.getElementById("categoryFilter").value;
-  const q = document.getElementById("searchInput").value.trim().toLowerCase();
-  const needsReviewOnly = document.getElementById("needsReviewOnly").checked;
+function toNum(val) {
+  if (val === undefined || val === null) return 0;
+  const cleaned = String(val).replace(/[₹,\s]/g, "");
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : 0;
+}
 
-  const orders = state.orders.filter(
-    (r) => (ch === "ALL" || r.channel === ch) && (cat === "ALL" || r.category === cat) && matchesSearch(r, q)
-  );
-  const baseLeaks = state.leaks.filter(
-    (r) => (ch === "ALL" || r.channel === ch) && (cat === "ALL" || r.category === cat) && matchesSearch(r, q)
-  );
-  const leaks = (needsReviewOnly ? baseLeaks.filter((r) => !state.reviewed.has(r.order_id)) : baseLeaks)
-    .sort((a, b) => (Number(b.unlogged_refund_leak) || 0) - (Number(a.unlogged_refund_leak) || 0));
+function fmtCurrency(n) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: n % 1 === 0 ? 0 : 2,
+  }).format(n);
+}
 
-  state.filteredLeaks = leaks;
+function pick(row, keys, fallback = "") {
+  for (const k of keys) {
+    if (row[k] !== undefined && row[k] !== "") return row[k];
+  }
+  return fallback;
+}
 
-  const netRev = orders.reduce((acc, r) => acc + (Number(r.net_revenue) || 0), 0);
-  const unreviewedLeakSum = baseLeaks
+async function fetchCsv(path) {
+  const res = await fetch(path, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Failed to fetch ${path} (${res.status})`);
+  return parseCsv(await res.text());
+}
+
+function normalizeLeakRows(raw) {
+  return raw.map((r, idx) => {
+    const orderId = pick(r, ["order_id", "order", "id"], `ROW-${idx + 1}`);
+    const leak = toNum(pick(r, ["unlogged_refund_leak", "expected_sla_refund", "estimated_leak", "est_leak"], 0));
+    return {
+      raw: r,
+      order_id: orderId,
+      customer_id: pick(r, ["customer_id", "customer", "user_id"], "—"),
+      category: pick(r, ["category", "product_category"], "Other"),
+      channel: pick(r, ["channel", "sales_channel"], "Unknown"),
+      order_date: pick(r, ["order_date", "date"], "—"),
+      subtotal: toNum(r.subtotal),
+      discount: toNum(r.discount),
+      refund_amt: toNum(r.refund_amt),
+      expected_sla_refund: toNum(r.expected_sla_refund),
+      unlogged_refund_leak: leak,
+    };
+  });
+}
+
+function normalizeChurnRows(raw) {
+  return raw.map((r) => ({
+    raw: r,
+    customer_id: pick(r, ["customer_id", "customer"], "—"),
+    total_orders: toNum(pick(r, ["total_orders", "orders"], 0)),
+    last_order_date: pick(r, ["last_order_date", "last_order"], "—"),
+    days_since_last_order: toNum(pick(r, ["days_since_last_order", "days_idle"], 0)),
+    total_net_revenue: toNum(pick(r, ["total_net_revenue", "net_revenue"], 0)),
+    churn_status: pick(r, ["churn_status", "status"], "Active"),
+  }));
+}
+
+function normalizeCategoryRows(raw) {
+  return raw.map((r) => ({
+    raw: r,
+    category: pick(r, ["category"], "Other"),
+    total_orders: toNum(r.total_orders),
+    gross_subtotal: toNum(r.gross_subtotal),
+    total_discounts: toNum(r.total_discounts),
+    net_revenue: toNum(r.net_revenue),
+    leak_orders: toNum(r.leak_orders),
+    estimated_leak: toNum(r.estimated_leak),
+  }));
+}
+
+function getFilteredLeakRows() {
+  const q = state.search.trim().toLowerCase();
+  return state.leakRows.filter((r) => {
+    if (state.channel !== "ALL" && r.channel !== state.channel) return false;
+    if (state.category !== "ALL" && r.category !== state.category) return false;
+    if (state.needsReviewOnly && state.reviewed.has(r.order_id)) return false;
+    if (q) {
+      const hay = `${r.order_id} ${r.customer_id} ${r.category} ${r.channel}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function populateSelects() {
+  const channelSel = document.getElementById("channelFilter");
+  const categorySel = document.getElementById("categoryFilter");
+  if (!channelSel || !categorySel) return;
+
+  const channels = [...new Set(state.leakRows.map((r) => r.channel))].sort();
+  const categories = [
+    ...new Set([
+      ...state.leakRows.map((r) => r.category),
+      ...state.categoryRows.map((r) => r.category),
+    ]),
+  ].sort();
+
+  channelSel.innerHTML = '<option value="ALL">All channels</option>' +
+    channels.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+  categorySel.innerHTML = '<option value="ALL">All categories</option>' +
+    categories.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function renderBars() {
+  const host = document.getElementById("liveBars");
+  if (!host) return;
+
+  const totals = new Map();
+  for (const r of state.leakRows) {
+    totals.set(r.category, (totals.get(r.category) || 0) + r.unlogged_refund_leak);
+  }
+  const entries = [...totals.entries()].sort((a, b) => b[1] - a[1]);
+  const maxVal = Math.max(...entries.map(([, v]) => v), 1);
+  const palette = ["#2563eb", "#0d9488", "#d97706", "#e11d48", "#7c3aed", "#059669"];
+
+  host.innerHTML = entries.map(([cat, val], idx) => {
+    const pct = Math.max((val / maxVal) * 100, val > 0 ? 4 : 0);
+    const selected = state.category === cat ? " is-selected" : "";
+    const color = palette[idx % palette.length];
+    return `
+      <div class="bar-row${selected}" data-category="${escapeHtml(cat)}">
+        <span class="bar-label">${escapeHtml(cat)}</span>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${color};"></div>
+        </div>
+        <span class="bar-val">${fmtCurrency(val)}</span>
+      </div>
+    `;
+  }).join("");
+
+  host.querySelectorAll(".bar-row").forEach((el) => {
+    el.addEventListener("click", () => {
+      const cat = el.dataset.category;
+      state.category = state.category === cat ? "ALL" : cat;
+      const sel = document.getElementById("categoryFilter");
+      if (sel) sel.value = state.category;
+      render();
+    });
+  });
+}
+
+function renderKpis(filtered) {
+  const totalLeak = filtered.reduce((sum, r) => sum + r.unlogged_refund_leak, 0);
+  const reviewedCount = filtered.filter((r) => state.reviewed.has(r.order_id)).length;
+  const unreviewedLeak = filtered
     .filter((r) => !state.reviewed.has(r.order_id))
-    .reduce((acc, r) => acc + (Number(r.unlogged_refund_leak) || 0), 0);
-  const reviewedInView = baseLeaks.filter((r) => state.reviewed.has(r.order_id)).length;
-  const churnedCount = state.churn.filter((r) => r.churn_status === "Churned").length;
+    .reduce((sum, r) => sum + r.unlogged_refund_leak, 0);
 
-  document.getElementById("kpiOrders").textContent = orders.length.toLocaleString("en-IN");
-  document.getElementById("kpiOrdersNote").textContent = `${leaks.length} shown in queue`;
-  document.getElementById("kpiRevenue").textContent = INR.format(netRev);
-  document.getElementById("kpiLeak").textContent = INR.format(unreviewedLeakSum);
-  document.getElementById("kpiReviewedNote").textContent = `${reviewedInView} of ${baseLeaks.length} reviewed`;
-  document.getElementById("kpiChurn").textContent = `${churnedCount} / ${state.churn.length}`;
-  document.getElementById("rowCount").textContent = `${leaks.length} leak rows`;
+  const netRev = state.category === "ALL"
+    ? state.categoryRows.reduce((sum, r) => sum + r.net_revenue, 0)
+    : state.categoryRows
+        .filter((r) => r.category === state.category)
+        .reduce((sum, r) => sum + r.net_revenue, 0);
 
-  renderBars(baseLeaks, cat);
+  const churnedCount = state.churnRows.filter(
+    (r) => r.churn_status.toLowerCase().includes("churn") || r.days_since_last_order >= 60
+  ).length;
 
-  const leakBody = document.querySelector("#leakTable tbody");
-  leakBody.innerHTML = "";
-  for (const row of leaks.slice(0, 200)) {
-    const isDone = state.reviewed.has(row.order_id);
-    const tr = document.createElement("tr");
-    if (isDone) tr.classList.add("is-reviewed");
-    tr.innerHTML = `
-      <td><span class="badge ${isDone ? "badge-done" : "badge-open"}">${isDone ? "Reviewed" : "Needs Review"}</span></td>
-      <td>${row.order_id}</td>
-      <td>${row.customer_id}</td>
-      <td>${row.category}</td>
-      <td>${row.channel}</td>
-      <td>${row.order_date}</td>
-      <td><strong>${INR.format(Number(row.unlogged_refund_leak) || 0)}</strong></td>
-    `;
-    tr.addEventListener("click", () => openDialog(`Leak Order ${row.order_id}`, row, true));
-    leakBody.appendChild(tr);
-  }
-
-  const churnBody = document.querySelector("#churnTable tbody");
-  churnBody.innerHTML = "";
-  const churnRows = state.churn.filter((r) => !q || (r.customer_id || "").toLowerCase().includes(q));
-  for (const row of churnRows.slice(0, 200)) {
-    const isChurned = row.churn_status === "Churned";
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td>${row.customer_id}</td>
-      <td>${row.total_orders}</td>
-      <td>${row.last_order_date}</td>
-      <td>${row.days_since_last_order}</td>
-      <td>${INR.format(Number(row.total_net_revenue) || 0)}</td>
-      <td><span class="badge ${isChurned ? "badge-churn" : "badge-active"}">${row.churn_status}</span></td>
-    `;
-    tr.addEventListener("click", () => openDialog(`Customer ${row.customer_id}`, row, false));
-    churnBody.appendChild(tr);
-  }
+  setText("kpiOrders", String(filtered.length));
+  setText("kpiOrdersNote", `${filtered.length} shown in queue`);
+  setText("kpiRevenue", fmtCurrency(netRev));
+  setText("kpiLeak", fmtCurrency(unreviewedLeak));
+  setText("kpiReviewedNote", `${reviewedCount} of ${filtered.length} reviewed (total ${fmtCurrency(totalLeak)})`);
+  setText("kpiChurn", `${churnedCount} / ${state.churnRows.length}`);
+  setText("rowCount", `${filtered.length} leak rows`);
 }
 
-function openDialog(title, record, isLeak) {
-  const dlg = document.getElementById("rowDialog");
-  const toggleBtn = document.getElementById("toggleReviewBtn");
+function renderLeakTable(filtered) {
+  const tbody = document.querySelector("#leakTable tbody");
+  if (!tbody) return;
+
+  tbody.innerHTML = filtered.map((r) => {
+    const isReviewed = state.reviewed.has(r.order_id);
+    const badgeClass = isReviewed ? "badge-done" : "badge-open";
+    const statusLabel = isReviewed ? "Reviewed" : "Needs Review";
+    return `
+      <tr class="${isReviewed ? "is-reviewed" : ""}" data-order="${escapeHtml(r.order_id)}">
+        <td><span class="badge ${badgeClass}">${statusLabel}</span></td>
+        <td>${escapeHtml(r.order_id)}</td>
+        <td>${escapeHtml(r.customer_id)}</td>
+        <td>${escapeHtml(r.category)}</td>
+        <td>${escapeHtml(r.channel)}</td>
+        <td>${escapeHtml(r.order_date)}</td>
+        <td>${fmtCurrency(r.unlogged_refund_leak)}</td>
+      </tr>
+    `;
+  }).join("");
+
+  tbody.querySelectorAll("tr").forEach((tr) => {
+    tr.addEventListener("click", () => openDialog(tr.dataset.order));
+  });
+}
+
+function renderChurnTable() {
+  const tbody = document.querySelector("#churnTable tbody");
+  if (!tbody) return;
+
+  tbody.innerHTML = state.churnRows.map((r) => {
+    const isChurned = r.churn_status.toLowerCase().includes("churn") || r.days_since_last_order >= 60;
+    const badgeClass = isChurned ? "badge-churn" : "badge-active";
+    return `
+      <tr>
+        <td>${escapeHtml(r.customer_id)}</td>
+        <td>${r.total_orders}</td>
+        <td>${escapeHtml(r.last_order_date)}</td>
+        <td>${r.days_since_last_order}</td>
+        <td>${fmtCurrency(r.total_net_revenue)}</td>
+        <td><span class="badge ${badgeClass}">${escapeHtml(r.churn_status)}</span></td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function openDialog(orderId) {
+  const row = state.leakRows.find((r) => r.order_id === orderId);
+  const dialog = document.getElementById("rowDialog");
+  if (!row || !dialog) return;
+
+  state.selectedOrderId = orderId;
+  const isReviewed = state.reviewed.has(orderId);
+
+  setText("dialogTitle", `Order ${row.order_id}`);
   const badge = document.getElementById("dialogBadge");
-
-  document.getElementById("dialogTitle").textContent = title;
-  document.getElementById("dialogBody").textContent = JSON.stringify(record, null, 2);
-
-  if (isLeak) {
-    state.activeOrderId = record.order_id;
-    const isDone = state.reviewed.has(record.order_id);
-    badge.className = `badge ${isDone ? "badge-done" : "badge-open"}`;
-    badge.textContent = isDone ? "Reviewed" : "Needs Review";
-    toggleBtn.style.display = "inline-block";
-    toggleBtn.textContent = isDone ? "Reopen Leak" : "Mark as Reviewed";
-  } else {
-    state.activeOrderId = null;
-    badge.className = `badge ${record.churn_status === "Churned" ? "badge-churn" : "badge-active"}`;
-    badge.textContent = record.churn_status;
-    toggleBtn.style.display = "none";
+  if (badge) {
+    badge.className = `badge ${isReviewed ? "badge-done" : "badge-open"}`;
+    badge.textContent = isReviewed ? "Reviewed" : "Needs Review";
   }
-  dlg.showModal();
+
+  setText("dialogBody", JSON.stringify(row.raw, null, 2));
+  setText("toggleReviewBtn", isReviewed ? "Mark as Needs Review" : "Mark as Reviewed");
+
+  if (typeof dialog.showModal === "function") dialog.showModal();
 }
 
-document.getElementById("toggleReviewBtn").addEventListener("click", () => {
-  if (!state.activeOrderId) return;
-  if (state.reviewed.has(state.activeOrderId)) {
-    state.reviewed.delete(state.activeOrderId);
-  } else {
-    state.reviewed.add(state.activeOrderId);
-  }
-  saveReviewed();
-  document.getElementById("rowDialog").close();
-  render();
-});
+function setText(id, text) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
 
-document.getElementById("clearReviewsBtn").addEventListener("click", () => {
-  state.reviewed.clear();
-  saveReviewed();
-  render();
-});
-
-document.getElementById("exportBtn").addEventListener("click", () => {
-  const rows = state.filteredLeaks;
-  if (!rows.length) return;
-  const headers = Object.keys(rows[0]);
-  const csv = [
+function exportFilteredCsv(filtered) {
+  const headers = [
+    "status",
+    "order_id",
+    "customer_id",
+    "category",
+    "channel",
+    "order_date",
+    "unlogged_refund_leak",
+  ];
+  const lines = [
     headers.join(","),
-    ...rows.map((r) => headers.map((h) => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(",")),
-  ].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    ...filtered.map((r) => [
+      state.reviewed.has(r.order_id) ? "Reviewed" : "Needs Review",
+      r.order_id,
+      r.customer_id,
+      r.category,
+      r.channel,
+      r.order_date,
+      r.unlogged_refund_leak,
+    ].map((v) => `"${String(v).replaceAll('"', '""')}"`).join(",")),
+  ];
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "filtered_revenue_leakage.csv";
+  a.download = "filtered_leakage_queue.csv";
   a.click();
   URL.revokeObjectURL(url);
-});
+}
 
-document.getElementById("channelFilter").addEventListener("change", render);
-document.getElementById("categoryFilter").addEventListener("change", render);
-document.getElementById("searchInput").addEventListener("input", render);
-document.getElementById("needsReviewOnly").addEventListener("change", render);
-document.getElementById("resetBtn").addEventListener("click", () => {
-  document.getElementById("channelFilter").value = "ALL";
-  document.getElementById("categoryFilter").value = "ALL";
-  document.getElementById("searchInput").value = "";
-  document.getElementById("needsReviewOnly").checked = false;
-  render();
-});
+function render() {
+  const filtered = getFilteredLeakRows();
+  renderBars();
+  renderKpis(filtered);
+  renderLeakTable(filtered);
+  renderChurnTable();
+}
 
-document.querySelectorAll(".tab").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
-    btn.classList.add("active");
-    document.getElementById(`view-${btn.dataset.tab}`).classList.add("active");
+function bindEvents() {
+  document.getElementById("searchInput")?.addEventListener("input", (e) => {
+    state.search = e.target.value;
+    render();
   });
-});
 
-loadData().catch((err) => {
-  document.querySelector(".container").prepend(
-    Object.assign(document.createElement("p"), {
-      textContent: `Could not load CSV exports (${err.message}). Make sure python -m http.server 8000 is running from the project root.`,
-    })
-  );
-});
+  document.getElementById("channelFilter")?.addEventListener("change", (e) => {
+    state.channel = e.target.value;
+    render();
+  });
+
+  document.getElementById("categoryFilter")?.addEventListener("change", (e) => {
+    state.category = e.target.value;
+    render();
+  });
+
+  document.getElementById("needsReviewOnly")?.addEventListener("change", (e) => {
+    state.needsReviewOnly = e.target.checked;
+    render();
+  });
+
+  document.getElementById("resetBtn")?.addEventListener("click", () => {
+    state.search = "";
+    state.channel = "ALL";
+    state.category = "ALL";
+    state.needsReviewOnly = false;
+    const s = document.getElementById("searchInput");
+    const ch = document.getElementById("channelFilter");
+    const ca = document.getElementById("categoryFilter");
+    const nr = document.getElementById("needsReviewOnly");
+    if (s) s.value = "";
+    if (ch) ch.value = "ALL";
+    if (ca) ca.value = "ALL";
+    if (nr) nr.checked = false;
+    render();
+  });
+
+  document.getElementById("clearReviewsBtn")?.addEventListener("click", () => {
+    state.reviewed.clear();
+    saveReviewed();
+    render();
+  });
+
+  document.getElementById("exportBtn")?.addEventListener("click", () => {
+    exportFilteredCsv(getFilteredLeakRows());
+  });
+
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tab = btn.dataset.tab;
+      state.activeTab = tab;
+      document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${tab}`));
+    });
+  });
+
+  document.getElementById("toggleReviewBtn")?.addEventListener("click", () => {
+    if (!state.selectedOrderId) return;
+    if (state.reviewed.has(state.selectedOrderId)) {
+      state.reviewed.delete(state.selectedOrderId);
+    } else {
+      state.reviewed.add(state.selectedOrderId);
+    }
+    saveReviewed();
+    openDialog(state.selectedOrderId);
+    render();
+  });
+}
+
+async function init() {
+  bindEvents();
+  try {
+    const [leakRaw, churnRaw, catRaw] = await Promise.all([
+      fetchCsv("data/exports/revenue_leakage.csv"),
+      fetchCsv("data/exports/customer_churn.csv"),
+      fetchCsv("data/exports/category_summary.csv"),
+    ]);
+    state.leakRows = normalizeLeakRows(leakRaw);
+    state.churnRows = normalizeChurnRows(churnRaw);
+    state.categoryRows = normalizeCategoryRows(catRaw);
+    populateSelects();
+    render();
+  } catch (err) {
+    console.error(err);
+    setText("rowCount", "Failed to fetch CSVs");
+  }
+}
+
+init();
