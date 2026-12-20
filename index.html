@@ -1,406 +1,168 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>E-commerce Churn &amp; Revenue Leakage</title>
-  <style>
-    :root {
-      --bg: #f4f6fb;
-      --surface: #ffffff;
-      --surface-2: #f8fafc;
-      --ink: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --indigo: #4f46e5;
-      --emerald: #059669;
-      --amber: #d97706;
-      --rose: #e11d48;
-      --shadow: 0 12px 32px -14px rgba(15, 23, 42, 0.14);
-    }
-    body.dark {
-      --bg: #090d1a;
-      --surface: #11182c;
-      --surface-2: #17203a;
-      --ink: #f8fafc;
-      --muted: #94a3b8;
-      --border: #24304d;
-      --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55);
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-      color: var(--ink);
-      background:
-        radial-gradient(920px 440px at 8% -6%, rgba(79, 70, 229, 0.16), transparent 60%),
-        radial-gradient(780px 400px at 96% 0%, rgba(14, 165, 233, 0.14), transparent 55%),
-        var(--bg);
-      padding: 28px 18px 64px;
-      transition: background 0.2s ease, color 0.2s ease;
-    }
-    .container { max-width: 1220px; margin: 0 auto; }
-    .hero {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
-      gap: 16px; margin-bottom: 22px;
-    }
-    .eyebrow {
-      display: inline-flex; align-items: center; gap: 8px;
-      font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-      color: var(--indigo); background: rgba(79, 70, 229, 0.12);
-      padding: 6px 12px; border-radius: 999px;
-    }
-    h1 { margin: 10px 0 6px; font-size: clamp(26px, 3.4vw, 38px); letter-spacing: -0.025em; }
-    .subtitle { margin: 0; color: var(--muted); font-size: 14px; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .btn {
-      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
-      padding: 9px 14px; border-radius: 12px; font-size: 13px; font-weight: 600;
-      cursor: pointer; transition: all 0.15s ease;
-    }
-    .btn:hover { border-color: var(--indigo); transform: translateY(-1px); }
-    .btn.active { background: var(--indigo); color: #fff; border-color: var(--indigo); }
-    .alert-banner {
-      display: none; margin-bottom: 18px; padding: 12px 16px; border-radius: 12px;
-      border: 1px solid rgba(225, 29, 72, 0.35); background: rgba(225, 29, 72, 0.1);
-      color: var(--rose); font-size: 13.5px; font-weight: 600;
-    }
-    .kpis {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 16px; margin-bottom: 20px;
-    }
-    .card {
-      position: relative; overflow: hidden;
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 18px; padding: 20px 22px; box-shadow: var(--shadow);
-    }
-    .card::before {
-      content: ""; position: absolute; inset: 0 0 auto 0; height: 4px;
-      background: var(--accent, var(--indigo));
-    }
-    .card.rev { --accent: var(--emerald); }
-    .card.leak { --accent: var(--rose); }
-    .card.churn { --accent: var(--amber); }
-    .label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-    .value { margin-top: 8px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-    .meta { margin-top: 6px; font-size: 13px; color: var(--muted); }
-    .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; margin-bottom: 20px; }
-    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
-    .panel {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 18px; padding: 22px; box-shadow: var(--shadow); margin-bottom: 20px;
-    }
-    .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
-    h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
-    .bar-btn {
-      width: 100%; text-align: left; background: transparent; border: 1px solid transparent;
-      border-radius: 12px; padding: 8px 10px; cursor: pointer; color: var(--ink); margin-bottom: 6px;
-    }
-    .bar-btn:hover, .bar-btn.active { background: var(--surface-2); border-color: var(--indigo); }
-    .bar-meta { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
-    .bar-track { height: 10px; background: rgba(148, 163, 184, 0.2); border-radius: 999px; overflow: hidden; }
-    .bar-fill { height: 100%; border-radius: 999px; }
-    .callout {
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
-      padding: 14px 16px; margin-bottom: 12px;
-    }
-    .callout strong { display: block; font-size: 14px; margin-bottom: 4px; }
-    .callout span { font-size: 13px; color: var(--muted); }
-    .controls {
-      display: grid; grid-template-columns: 1.5fr repeat(3, minmax(140px, 1fr)) auto;
-      gap: 10px; margin-bottom: 14px;
-    }
-    @media (max-width: 900px) { .controls { grid-template-columns: 1fr 1fr; } }
-    .input, .select {
-      width: 100%; padding: 10px 12px; border-radius: 12px;
-      border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); font-size: 13px;
-    }
-    .table-wrap { overflow: auto; max-height: 520px; border: 1px solid var(--border); border-radius: 14px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-    thead th {
-      position: sticky; top: 0; z-index: 1; background: var(--surface-2); color: var(--muted);
-      text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em;
-      padding: 12px 14px; border-bottom: 1px solid var(--border);
-    }
-    tbody td { padding: 11px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    tbody tr:hover { background: var(--surface-2); }
-    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; }
-    .num { text-align: right; font-variant-numeric: tabular-nums; }
-    .leak-amt { font-weight: 700; color: var(--rose); }
-    .tag { background: rgba(79, 70, 229, 0.12); color: var(--indigo); padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
-    .pill-warn { background: rgba(225, 29, 72, 0.14); color: var(--rose); }
-    .pill-ok { background: rgba(5, 150, 105, 0.14); color: var(--emerald); }
-    body.ops .insights-panel { display: none; }
-  </style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Commerce Churn &amp; Revenue Leakage Console</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <header class="topbar">
+    <div class="brand">
+      <p class="eyebrow">Audit Console &bull; Live CSV View</p>
+      <h1>Churn &amp; Revenue Leakage</h1>
+      <p class="subtitle">Filter issues, inspect records, mark leaks reviewed, and export action lists.</p>
+    </div>
+    <div class="controls">
+      <label>
+        Search
+        <input id="searchInput" type="search" placeholder="Order or customer ID..." />
+      </label>
+      <label>
+        Channel
+        <select id="channelFilter">
+          <option value="ALL">All channels</option>
+        </select>
+      </label>
+      <label>
+        Category
+        <select id="categoryFilter">
+          <option value="ALL">All categories</option>
+        </select>
+      </label>
+      <label class="toggle-chip" title="Hide orders already marked Reviewed">
+        <input id="needsReviewOnly" type="checkbox" />
+        <span>Needs Review only</span>
+      </label>
+      <button id="exportBtn" class="btn-accent" type="button">Export Filtered CSV</button>
+      <button id="resetBtn" type="button">Reset</button>
+    </div>
+  </header>
+
   <main class="container">
-    <header class="hero">
-      <div>
-        <span class="eyebrow">Revenue &amp; Churn Studio</span>
-        <h1>E-commerce Churn &amp; Revenue Leakage</h1>
-        <p class="subtitle">Embedded CSV build — interactive search, sorting, category drill-down, and view modes.</p>
-      </div>
-      <div class="toolbar">
-        <button class="btn active" id="modeExec" type="button">Executive Model</button>
-        <button class="btn" id="modeOps" type="button">Ops Queue</button>
-        <button class="btn" id="toggleTheme" type="button">Dark Mode</button>
-        <button class="btn" id="exportCsv" type="button">Export View CSV</button>
-      </div>
-    </header>
-
-    <div class="alert-banner" id="errorBanner" role="alert"></div>
-
-    <section class="kpis">
-      <div class="card">
-        <div class="label">Visible Orders</div>
-        <div class="value" id="kpiOrders">165</div>
-        <div class="meta" id="kpiOrdersMeta">of 165 total leakage records</div>
-      </div>
-      <div class="card rev">
-        <div class="label">Net Revenue</div>
-        <div class="value" id="kpiRevenue">₹1,987,752</div>
-        <div class="meta">Across all product categories</div>
-      </div>
-      <div class="card leak">
-        <div class="label">Filtered Leak</div>
-        <div class="value" id="kpiLeak">₹44,975.25</div>
-        <div class="meta">Total unlogged SLA refund gap</div>
-      </div>
-      <div class="card churn">
-        <div class="label">Churned Accounts</div>
-        <div class="value" id="kpiChurn">46 / 165</div>
-        <div class="meta" id="kpiChurnMeta">27.9% churned in view</div>
-      </div>
+    <section class="kpis" aria-label="Key metrics">
+      <article class="kpi kpi-blue">
+        <span>Filtered Orders</span>
+        <strong id="kpiOrders">—</strong>
+        <small id="kpiOrdersNote">Active slice</small>
+      </article>
+      <article class="kpi kpi-emerald">
+        <span>Net Revenue</span>
+        <strong id="kpiRevenue">—</strong>
+        <small>After discounts &amp; refunds</small>
+      </article>
+      <article class="kpi kpi-amber">
+        <span>Unreviewed Leak (Est.)</span>
+        <strong id="kpiLeak">—</strong>
+        <small id="kpiReviewedNote">0 reviewed</small>
+      </article>
+      <article class="kpi kpi-rose">
+        <span>Churned Customers</span>
+        <strong id="kpiChurn">—</strong>
+        <small>60+ days inactive</small>
+      </article>
     </section>
 
-    <section class="grid-2 insights-panel">
-      <div class="panel" style="margin-bottom:0;">
-        <div class="panel-head">
-          <h2>Leakage by Category</h2>
-          <span class="meta" id="catHint">Click a bar to filter</span>
-        </div>
-        <div id="catBars"></div>
-      </div>
-      <div class="panel" style="margin-bottom:0;">
-        <div class="panel-head">
-          <h2>Priority Model Notes</h2>
-          <span class="meta">Auto-ranked</span>
-        </div>
-        <div class="callout">
-          <strong>1. Highest-Leak Category</strong>
-          <span>Grocery leads estimated leakage at ₹13,043.70.</span>
-        </div>
-        <div class="callout">
-          <strong>2. Retention Exposure</strong>
-          <span>46 of 165 queued orders belong to churned customers (27.9%).</span>
-        </div>
-        <div class="callout">
-          <strong>3. Audit Workflow</strong>
-          <span>Filter by category or churn status, sort by leak amount, then export the slice.</span>
-        </div>
-      </div>
+    <section class="insights-grid" aria-label="Executive takeaways">
+      <article class="insight-card">
+        <h3>1. Audit Refunds First</h3>
+        <p>Grocery (₹13,044) and Electronics (₹10,120) drive the largest SLA leak—reconcile those tickets before broader ops fixes.</p>
+      </article>
+      <article class="insight-card">
+        <h3>2. Check Promo ROI</h3>
+        <p>Beauty (₹41,280) and Fashion (₹39,383) carry heavy discounts—verify repeat-buyer lift vs. one-time coupon hunters.</p>
+      </article>
+      <article class="insight-card">
+        <h3>3. Target Win-Backs</h3>
+        <p>126 of 340 customers are 60+ days idle—prioritize high-revenue churned accounts for a controlled retention test.</p>
+      </article>
     </section>
 
     <section class="panel">
       <div class="panel-head">
-        <h2>Leakage Queue</h2>
-        <span class="meta" id="queueCount">165 rows</span>
+        <div>
+          <h2>Leakage by Category (Live)</h2>
+          <p class="panel-sub">Click a category bar to filter the queue; click again or hit Reset to clear.</p>
+        </div>
+        <button id="clearReviewsBtn" class="btn-ghost" type="button">Clear Reviewed Flags</button>
       </div>
-      <div class="controls">
-        <input class="input" id="searchInput" type="search" placeholder="Search order ID, customer ID, or channel...">
-        <select class="select" id="categoryFilter"><option value="">All Categories</option></select>
-        <select class="select" id="stateFilter">
-          <option value="">All Customer States</option>
-          <option value="Churned">Churned Only</option>
-          <option value="Active">Active Only</option>
-        </select>
-        <select class="select" id="sortSelect">
-          <option value="leak-desc">Sort: Leak (High → Low)</option>
-          <option value="leak-asc">Sort: Leak (Low → High)</option>
-          <option value="date-desc">Sort: Date (Newest)</option>
-          <option value="date-asc">Sort: Date (Oldest)</option>
-          <option value="state-desc">Sort: Churned First</option>
-        </select>
-        <button class="btn" id="resetBtn" type="button">Reset</button>
+      <div id="liveBars" class="bars" aria-label="Estimated leakage by category"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="leakage" type="button">Leakage Queue</button>
+          <button class="tab" data-tab="churn" type="button">Churn Cohorts</button>
+          <button class="tab" data-tab="chart" type="button">Matplotlib Report</button>
+        </div>
+        <span id="rowCount" class="badge badge-neutral">0 rows</span>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>State</th>
-              <th>Order</th>
-              <th>Customer</th>
-              <th>Category</th>
-              <th>Channel</th>
-              <th>Date</th>
-              <th class="num">Est. Leak</th>
-            </tr>
-          </thead>
-          <tbody id="queueBody"></tbody>
-        </table>
+
+      <div id="view-leakage" class="view active">
+        <div class="table-wrap">
+          <table id="leakTable">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Order</th>
+                <th>Customer</th>
+                <th>Category</th>
+                <th>Channel</th>
+                <th>Date</th>
+                <th>Est. Leak</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
       </div>
+
+      <div id="view-churn" class="view">
+        <div class="table-wrap">
+          <table id="churnTable">
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Orders</th>
+                <th>Last Order</th>
+                <th>Days Idle</th>
+                <th>Net Revenue</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="view-chart" class="view">
+        <img src="../outputs/churn_and_leakage.png" alt="Matplotlib churn and leakage summary chart" class="chart-img" />
+      </div>
+
+      <p class="downloads">
+        Raw exports:
+        <a href="../data/exports/category_summary.csv" download>category_summary.csv</a> &middot;
+        <a href="../data/exports/revenue_leakage.csv" download>revenue_leakage.csv</a> &middot;
+        <a href="../data/exports/customer_churn.csv" download>customer_churn.csv</a>
+      </p>
     </section>
   </main>
 
-  <script id="dashboard-data" type="application/json">{"orders_count": 165, "net_revenue": 1987752.4, "total_leak": 44975.25, "churned_count": 46, "churn_rate": 27.9, "top_category": "Grocery", "top_leak": 13043.7, "categories": [{"category": "Grocery", "leak": 13043.7, "revenue": 436047.75, "orders": 253, "pct": 100.0}, {"category": "Electronics", "leak": 10119.6, "revenue": 394511.1, "orders": 239, "pct": 77.6}, {"category": "Beauty", "leak": 7420.05, "revenue": 412429.0, "orders": 248, "pct": 56.9}, {"category": "Home & Kitchen", "leak": 7270.95, "revenue": 360044.8, "orders": 230, "pct": 55.7}, {"category": "Fashion", "leak": 7120.95, "revenue": 384719.75, "orders": 230, "pct": 54.6}], "orders": [{"state": "Active", "order": "EC-20003", "customer": "C-219", "category": "Grocery", "channel": "Marketplace", "date": "2026-10-07", "leak": 149.85, "days_idle": 55}, {"state": "Active", "order": "EC-20006", "customer": "C-294", "category": "Electronics", "channel": "Web", "date": "2026-09-24", "leak": 74.85, "days_idle": 15}, {"state": "Active", "order": "EC-20021", "customer": "C-420", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-11-08", "leak": 149.85, "days_idle": 23}, {"state": "Active", "order": "EC-20024", "customer": "C-143", "category": "Beauty", "channel": "Mobile App", "date": "2026-10-29", "leak": 224.85, "days_idle": 0}, {"state": "Active", "order": "EC-20027", "customer": "C-161", "category": "Fashion", "channel": "Mobile App", "date": "2026-05-09", "leak": 74.85, "days_idle": 3}, {"state": "Active", "order": "EC-20030", "customer": "C-242", "category": "Beauty", "channel": "Mobile App", "date": "2026-07-07", "leak": 599.85, "days_idle": 32}, {"state": "Active", "order": "EC-20031", "customer": "C-224", "category": "Beauty", "channel": "Web", "date": "2026-09-15", "leak": 224.85, "days_idle": 23}, {"state": "Active", "order": "EC-20036", "customer": "C-107", "category": "Electronics", "channel": "Mobile App", "date": "2026-08-18", "leak": 374.85, "days_idle": 39}, {"state": "Active", "order": "EC-20038", "customer": "C-235", "category": "Beauty", "channel": "Web", "date": "2026-11-07", "leak": 224.85, "days_idle": 24}, {"state": "Active", "order": "EC-20039", "customer": "C-179", "category": "Fashion", "channel": "Web", "date": "2026-11-16", "leak": 599.85, "days_idle": 15}, {"state": "Active", "order": "EC-20048", "customer": "C-253", "category": "Electronics", "channel": "Mobile App", "date": "2026-01-11", "leak": 74.85, "days_idle": 6}, {"state": "Active", "order": "EC-20050", "customer": "C-358", "category": "Beauty", "channel": "Web", "date": "2026-07-11", "leak": 224.85, "days_idle": 54}, {"state": "Active", "order": "EC-20072", "customer": "C-215", "category": "Fashion", "channel": "Mobile App", "date": "2026-11-19", "leak": 149.85, "days_idle": 9}, {"state": "Churned", "order": "EC-20073", "customer": "C-412", "category": "Electronics", "channel": "Web", "date": "2026-03-09", "leak": 224.85, "days_idle": 79}, {"state": "Active", "order": "EC-20078", "customer": "C-226", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-09-30", "leak": 224.85, "days_idle": 0}, {"state": "Active", "order": "EC-20081", "customer": "C-209", "category": "Electronics", "channel": "Web", "date": "2026-07-09", "leak": 599.85, "days_idle": 52}, {"state": "Churned", "order": "EC-20085", "customer": "C-323", "category": "Beauty", "channel": "Mobile App", "date": "2026-05-09", "leak": 224.85, "days_idle": 99}, {"state": "Churned", "order": "EC-20096", "customer": "C-450", "category": "Grocery", "channel": "Mobile App", "date": "2026-03-09", "leak": 599.85, "days_idle": 69}, {"state": "Active", "order": "EC-20108", "customer": "C-256", "category": "Home & Kitchen", "channel": "Mobile App", "date": "2026-08-18", "leak": 74.85, "days_idle": 23}, {"state": "Active", "order": "EC-20109", "customer": "C-194", "category": "Fashion", "channel": "Mobile App", "date": "2026-09-21", "leak": 224.85, "days_idle": 53}, {"state": "Active", "order": "EC-20114", "customer": "C-126", "category": "Home & Kitchen", "channel": "Web", "date": "2026-11-14", "leak": 374.85, "days_idle": 0}, {"state": "Active", "order": "EC-20132", "customer": "C-336", "category": "Beauty", "channel": "Mobile App", "date": "2026-12-08", "leak": 599.85, "days_idle": 0}, {"state": "Active", "order": "EC-20138", "customer": "C-174", "category": "Beauty", "channel": "Mobile App", "date": "2026-11-13", "leak": 224.85, "days_idle": 0}, {"state": "Churned", "order": "EC-20142", "customer": "C-392", "category": "Beauty", "channel": "Mobile App", "date": "2026-08-18", "leak": 224.85, "days_idle": 100}, {"state": "Active", "order": "EC-20144", "customer": "C-357", "category": "Grocery", "channel": "Web", "date": "2026-10-08", "leak": 74.85, "days_idle": 0}, {"state": "Churned", "order": "EC-20150", "customer": "C-128", "category": "Home & Kitchen", "channel": "Web", "date": "2026-09-09", "leak": 149.85, "days_idle": 83}, {"state": "Active", "order": "EC-20153", "customer": "C-336", "category": "Home & Kitchen", "channel": "Web", "date": "2026-07-30", "leak": 224.85, "days_idle": 0}, {"state": "Churned", "order": "EC-20156", "customer": "C-295", "category": "Grocery", "channel": "Web", "date": "2026-09-16", "leak": 74.85, "days_idle": 76}, {"state": "Active", "order": "EC-20162", "customer": "C-273", "category": "Electronics", "channel": "Web", "date": "2026-10-25", "leak": 149.85, "days_idle": 37}, {"state": "Churned", "order": "EC-20166", "customer": "C-431", "category": "Electronics", "channel": "Marketplace", "date": "2026-09-14", "leak": 224.85, "days_idle": 75}, {"state": "Active", "order": "EC-20180", "customer": "C-437", "category": "Grocery", "channel": "Web", "date": "2026-11-23", "leak": 74.85, "days_idle": 8}, {"state": "Churned", "order": "EC-20181", "customer": "C-305", "category": "Beauty", "channel": "Marketplace", "date": "2026-07-28", "leak": 224.85, "days_idle": 63}, {"state": "Active", "order": "EC-20183", "customer": "C-419", "category": "Grocery", "channel": "Marketplace", "date": "2026-08-25", "leak": 599.85, "days_idle": 0}, {"state": "Churned", "order": "EC-20187", "customer": "C-260", "category": "Beauty", "channel": "Web", "date": "2026-08-09", "leak": 224.85, "days_idle": 67}, {"state": "Active", "order": "EC-20191", "customer": "C-153", "category": "Grocery", "channel": "Marketplace", "date": "2026-10-22", "leak": 224.85, "days_idle": 40}, {"state": "Active", "order": "EC-20195", "customer": "C-389", "category": "Beauty", "channel": "Mobile App", "date": "2026-11-23", "leak": 74.85, "days_idle": 8}, {"state": "Churned", "order": "EC-20198", "customer": "C-416", "category": "Electronics", "channel": "Marketplace", "date": "2026-02-08", "leak": 224.85, "days_idle": 109}, {"state": "Churned", "order": "EC-20207", "customer": "C-285", "category": "Electronics", "channel": "Web", "date": "2026-09-29", "leak": 374.85, "days_idle": 62}, {"state": "Active", "order": "EC-20213", "customer": "C-421", "category": "Home & Kitchen", "channel": "Mobile App", "date": "2026-11-13", "leak": 374.85, "days_idle": 17}, {"state": "Active", "order": "EC-20216", "customer": "C-139", "category": "Electronics", "channel": "Marketplace", "date": "2026-04-08", "leak": 599.85, "days_idle": 11}, {"state": "Active", "order": "EC-20219", "customer": "C-358", "category": "Fashion", "channel": "Mobile App", "date": "2026-10-08", "leak": 374.85, "days_idle": 54}, {"state": "Active", "order": "EC-20240", "customer": "C-140", "category": "Electronics", "channel": "Web", "date": "2026-07-19", "leak": 224.85, "days_idle": 24}, {"state": "Churned", "order": "EC-20248", "customer": "C-379", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-04-08", "leak": 224.85, "days_idle": 124}, {"state": "Active", "order": "EC-20254", "customer": "C-354", "category": "Beauty", "channel": "Web", "date": "2026-09-11", "leak": 224.85, "days_idle": 8}, {"state": "Active", "order": "EC-20258", "customer": "C-414", "category": "Beauty", "channel": "Web", "date": "2026-11-11", "leak": 224.85, "days_idle": 18}, {"state": "Churned", "order": "EC-20264", "customer": "C-365", "category": "Beauty", "channel": "Marketplace", "date": "2026-09-24", "leak": 224.85, "days_idle": 68}, {"state": "Active", "order": "EC-20279", "customer": "C-141", "category": "Electronics", "channel": "Marketplace", "date": "2026-08-10", "leak": 599.85, "days_idle": 20}, {"state": "Active", "order": "EC-20297", "customer": "C-301", "category": "Grocery", "channel": "Marketplace", "date": "2026-05-09", "leak": 599.85, "days_idle": 1}, {"state": "Active", "order": "EC-20300", "customer": "C-435", "category": "Grocery", "channel": "Marketplace", "date": "2026-11-17", "leak": 599.85, "days_idle": 0}, {"state": "Active", "order": "EC-20303", "customer": "C-314", "category": "Fashion", "channel": "Web", "date": "2026-08-17", "leak": 599.85, "days_idle": 2}, {"state": "Active", "order": "EC-20312", "customer": "C-170", "category": "Electronics", "channel": "Marketplace", "date": "2026-09-29", "leak": 74.85, "days_idle": 18}, {"state": "Active", "order": "EC-20314", "customer": "C-151", "category": "Fashion", "channel": "Mobile App", "date": "2026-08-18", "leak": 224.85, "days_idle": 0}, {"state": "Churned", "order": "EC-20318", "customer": "C-252", "category": "Grocery", "channel": "Marketplace", "date": "2026-08-22", "leak": 374.85, "days_idle": 101}, {"state": "Active", "order": "EC-20321", "customer": "C-251", "category": "Grocery", "channel": "Marketplace", "date": "2026-10-17", "leak": 599.85, "days_idle": 45}, {"state": "Churned", "order": "EC-20333", "customer": "C-128", "category": "Beauty", "channel": "Mobile App", "date": "2026-07-17", "leak": 74.85, "days_idle": 83}, {"state": "Churned", "order": "EC-20348", "customer": "C-124", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-08-18", "leak": 224.85, "days_idle": 101}, {"state": "Churned", "order": "EC-20357", "customer": "C-373", "category": "Home & Kitchen", "channel": "Web", "date": "2026-08-30", "leak": 599.85, "days_idle": 93}, {"state": "Active", "order": "EC-20376", "customer": "C-191", "category": "Home & Kitchen", "channel": "Mobile App", "date": "2026-10-25", "leak": 224.85, "days_idle": 37}, {"state": "Active", "order": "EC-20381", "customer": "C-282", "category": "Grocery", "channel": "Web", "date": "2026-10-14", "leak": 224.85, "days_idle": 48}, {"state": "Churned", "order": "EC-20391", "customer": "C-347", "category": "Electronics", "channel": "Web", "date": "2026-09-28", "leak": 224.85, "days_idle": 64}, {"state": "Churned", "order": "EC-20398", "customer": "C-207", "category": "Beauty", "channel": "Web", "date": "2026-08-18", "leak": 224.85, "days_idle": 105}, {"state": "Active", "order": "EC-20399", "customer": "C-171", "category": "Home & Kitchen", "channel": "Mobile App", "date": "2026-10-22", "leak": 224.85, "days_idle": 21}, {"state": "Active", "order": "EC-20401", "customer": "C-359", "category": "Beauty", "channel": "Marketplace", "date": "2026-08-30", "leak": 224.85, "days_idle": 18}, {"state": "Active", "order": "EC-20405", "customer": "C-337", "category": "Grocery", "channel": "Marketplace", "date": "2026-03-09", "leak": 74.85, "days_idle": 11}, {"state": "Active", "order": "EC-20411", "customer": "C-181", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-04-08", "leak": 149.85, "days_idle": 35}, {"state": "Active", "order": "EC-20414", "customer": "C-205", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-06-07", "leak": 74.85, "days_idle": 23}, {"state": "Active", "order": "EC-20420", "customer": "C-405", "category": "Fashion", "channel": "Marketplace", "date": "2026-08-14", "leak": 149.85, "days_idle": 0}, {"state": "Active", "order": "EC-20423", "customer": "C-283", "category": "Electronics", "channel": "Web", "date": "2026-12-10", "leak": 374.85, "days_idle": 0}, {"state": "Active", "order": "EC-20424", "customer": "C-358", "category": "Beauty", "channel": "Web", "date": "2026-08-16", "leak": 224.85, "days_idle": 54}, {"state": "Churned", "order": "EC-20426", "customer": "C-240", "category": "Fashion", "channel": "Marketplace", "date": "2026-07-31", "leak": 599.85, "days_idle": 101}, {"state": "Active", "order": "EC-20456", "customer": "C-370", "category": "Electronics", "channel": "Web", "date": "2026-10-28", "leak": 374.85, "days_idle": 0}, {"state": "Active", "order": "EC-20459", "customer": "C-359", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-08-14", "leak": 224.85, "days_idle": 18}, {"state": "Active", "order": "EC-20477", "customer": "C-112", "category": "Fashion", "channel": "Marketplace", "date": "2026-08-16", "leak": 74.85, "days_idle": 24}, {"state": "Churned", "order": "EC-20480", "customer": "C-334", "category": "Electronics", "channel": "Marketplace", "date": "2026-07-24", "leak": 149.85, "days_idle": 130}, {"state": "Active", "order": "EC-20498", "customer": "C-314", "category": "Fashion", "channel": "Marketplace", "date": "2026-07-14", "leak": 74.85, "days_idle": 2}, {"state": "Active", "order": "EC-20522", "customer": "C-404", "category": "Grocery", "channel": "Web", "date": "2026-06-07", "leak": 149.85, "days_idle": 53}, {"state": "Active", "order": "EC-20528", "customer": "C-257", "category": "Beauty", "channel": "Web", "date": "2026-09-24", "leak": 74.85, "days_idle": 51}, {"state": "Churned", "order": "EC-20531", "customer": "C-388", "category": "Electronics", "channel": "Mobile App", "date": "2026-04-07", "leak": 224.85, "days_idle": 66}, {"state": "Active", "order": "EC-20537", "customer": "C-144", "category": "Beauty", "channel": "Marketplace", "date": "2026-08-17", "leak": 224.85, "days_idle": 24}, {"state": "Churned", "order": "EC-20540", "customer": "C-246", "category": "Grocery", "channel": "Web", "date": "2026-09-24", "leak": 374.85, "days_idle": 68}, {"state": "Active", "order": "EC-20546", "customer": "C-208", "category": "Beauty", "channel": "Marketplace", "date": "2026-11-08", "leak": 74.85, "days_idle": 0}, {"state": "Churned", "order": "EC-20553", "customer": "C-213", "category": "Fashion", "channel": "Marketplace", "date": "2026-09-23", "leak": 224.85, "days_idle": 69}, {"state": "Active", "order": "EC-20570", "customer": "C-311", "category": "Electronics", "channel": "Mobile App", "date": "2026-10-10", "leak": 224.85, "days_idle": 52}, {"state": "Active", "order": "EC-20579", "customer": "C-405", "category": "Grocery", "channel": "Web", "date": "2026-10-27", "leak": 224.85, "days_idle": 0}, {"state": "Active", "order": "EC-20597", "customer": "C-157", "category": "Fashion", "channel": "Marketplace", "date": "2026-10-21", "leak": 74.85, "days_idle": 7}, {"state": "Churned", "order": "EC-20602", "customer": "C-416", "category": "Electronics", "channel": "Web", "date": "2026-08-14", "leak": 224.85, "days_idle": 109}, {"state": "Active", "order": "EC-20603", "customer": "C-176", "category": "Grocery", "channel": "Marketplace", "date": "2026-07-07", "leak": 149.85, "days_idle": 0}, {"state": "Active", "order": "EC-20605", "customer": "C-242", "category": "Electronics", "channel": "Marketplace", "date": "2026-07-13", "leak": 224.85, "days_idle": 32}, {"state": "Churned", "order": "EC-20606", "customer": "C-306", "category": "Fashion", "channel": "Mobile App", "date": "2026-09-08", "leak": 599.85, "days_idle": 84}, {"state": "Active", "order": "EC-20611", "customer": "C-269", "category": "Grocery", "channel": "Marketplace", "date": "2026-08-29", "leak": 224.85, "days_idle": 13}, {"state": "Active", "order": "EC-20615", "customer": "C-301", "category": "Fashion", "channel": "Web", "date": "2026-05-09", "leak": 74.85, "days_idle": 1}, {"state": "Active", "order": "EC-20616", "customer": "C-123", "category": "Grocery", "channel": "Mobile App", "date": "2026-05-08", "leak": 224.85, "days_idle": 2}, {"state": "Active", "order": "EC-20627", "customer": "C-116", "category": "Home & Kitchen", "channel": "Web", "date": "2026-08-30", "leak": 224.85, "days_idle": 0}, {"state": "Active", "order": "EC-20630", "customer": "C-203", "category": "Grocery", "channel": "Web", "date": "2026-08-28", "leak": 599.85, "days_idle": 9}, {"state": "Active", "order": "EC-20639", "customer": "C-269", "category": "Home & Kitchen", "channel": "Web", "date": "2026-07-18", "leak": 374.85, "days_idle": 13}, {"state": "Active", "order": "EC-20663", "customer": "C-345", "category": "Beauty", "channel": "Web", "date": "2026-09-13", "leak": 374.85, "days_idle": 53}, {"state": "Active", "order": "EC-20681", "customer": "C-122", "category": "Fashion", "channel": "Marketplace", "date": "2026-10-27", "leak": 224.85, "days_idle": 35}, {"state": "Active", "order": "EC-20684", "customer": "C-329", "category": "Grocery", "channel": "Web", "date": "2026-10-18", "leak": 149.85, "days_idle": 0}, {"state": "Active", "order": "EC-20687", "customer": "C-167", "category": "Electronics", "channel": "Mobile App", "date": "2026-07-20", "leak": 599.85, "days_idle": 0}, {"state": "Churned", "order": "EC-20690", "customer": "C-100", "category": "Beauty", "channel": "Marketplace", "date": "2026-09-22", "leak": 224.85, "days_idle": 70}, {"state": "Active", "order": "EC-20696", "customer": "C-233", "category": "Grocery", "channel": "Web", "date": "2026-09-21", "leak": 224.85, "days_idle": 16}, {"state": "Active", "order": "EC-20703", "customer": "C-140", "category": "Grocery", "channel": "Mobile App", "date": "2026-11-07", "leak": 224.85, "days_idle": 24}, {"state": "Active", "order": "EC-20705", "customer": "C-203", "category": "Grocery", "channel": "Web", "date": "2026-11-22", "leak": 599.85, "days_idle": 9}, {"state": "Active", "order": "EC-20711", "customer": "C-154", "category": "Grocery", "channel": "Mobile App", "date": "2026-04-09", "leak": 74.85, "days_idle": 40}, {"state": "Active", "order": "EC-20714", "customer": "C-134", "category": "Beauty", "channel": "Marketplace", "date": "2026-03-10", "leak": 224.85, "days_idle": 0}, {"state": "Active", "order": "EC-20723", "customer": "C-277", "category": "Beauty", "channel": "Marketplace", "date": "2026-05-08", "leak": 74.85, "days_idle": 43}, {"state": "Active", "order": "EC-20729", "customer": "C-394", "category": "Fashion", "channel": "Mobile App", "date": "2026-01-10", "leak": 599.85, "days_idle": 0}, {"state": "Churned", "order": "EC-20735", "customer": "C-162", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-06-07", "leak": 599.85, "days_idle": 72}, {"state": "Churned", "order": "EC-20740", "customer": "C-409", "category": "Beauty", "channel": "Web", "date": "2026-08-30", "leak": 224.85, "days_idle": 93}, {"state": "Churned", "order": "EC-20744", "customer": "C-368", "category": "Electronics", "channel": "Mobile App", "date": "2026-09-17", "leak": 224.85, "days_idle": 75}, {"state": "Churned", "order": "EC-20753", "customer": "C-103", "category": "Grocery", "channel": "Web", "date": "2026-08-17", "leak": 599.85, "days_idle": 73}, {"state": "Active", "order": "EC-20762", "customer": "C-174", "category": "Electronics", "channel": "Web", "date": "2026-12-11", "leak": 599.85, "days_idle": 0}, {"state": "Churned", "order": "EC-20768", "customer": "C-266", "category": "Electronics", "channel": "Mobile App", "date": "2026-04-07", "leak": 74.85, "days_idle": 78}, {"state": "Active", "order": "EC-20771", "customer": "C-374", "category": "Electronics", "channel": "Mobile App", "date": "2026-02-10", "leak": 224.85, "days_idle": 0}, {"state": "Active", "order": "EC-20772", "customer": "C-430", "category": "Home & Kitchen", "channel": "Web", "date": "2026-11-25", "leak": 224.85, "days_idle": 6}, {"state": "Active", "order": "EC-20773", "customer": "C-283", "category": "Fashion", "channel": "Web", "date": "2026-07-29", "leak": 224.85, "days_idle": 0}, {"state": "Active", "order": "EC-20779", "customer": "C-437", "category": "Grocery", "channel": "Web", "date": "2026-07-19", "leak": 224.85, "days_idle": 8}, {"state": "Active", "order": "EC-20789", "customer": "C-385", "category": "Grocery", "channel": "Web", "date": "2026-06-07", "leak": 224.85, "days_idle": 4}, {"state": "Active", "order": "EC-20804", "customer": "C-178", "category": "Electronics", "channel": "Marketplace", "date": "2026-08-08", "leak": 599.85, "days_idle": 20}, {"state": "Active", "order": "EC-20816", "customer": "C-232", "category": "Grocery", "channel": "Web", "date": "2026-10-08", "leak": 599.85, "days_idle": 54}, {"state": "Churned", "order": "EC-20819", "customer": "C-439", "category": "Home & Kitchen", "channel": "Mobile App", "date": "2026-09-17", "leak": 224.85, "days_idle": 75}, {"state": "Active", "order": "EC-20828", "customer": "C-205", "category": "Fashion", "channel": "Marketplace", "date": "2026-10-26", "leak": 224.85, "days_idle": 23}, {"state": "Churned", "order": "EC-20834", "customer": "C-168", "category": "Grocery", "channel": "Marketplace", "date": "2026-04-09", "leak": 374.85, "days_idle": 79}, {"state": "Churned", "order": "EC-20840", "customer": "C-365", "category": "Grocery", "channel": "Web", "date": "2026-07-11", "leak": 374.85, "days_idle": 68}, {"state": "Churned", "order": "EC-20846", "customer": "C-432", "category": "Fashion", "channel": "Marketplace", "date": "2026-09-13", "leak": 224.85, "days_idle": 79}, {"state": "Active", "order": "EC-20852", "customer": "C-102", "category": "Grocery", "channel": "Web", "date": "2026-06-10", "leak": 599.85, "days_idle": 11}, {"state": "Active", "order": "EC-20863", "customer": "C-166", "category": "Grocery", "channel": "Marketplace", "date": "2026-07-20", "leak": 224.85, "days_idle": 0}, {"state": "Churned", "order": "EC-20873", "customer": "C-133", "category": "Fashion", "channel": "Web", "date": "2026-05-09", "leak": 374.85, "days_idle": 135}, {"state": "Active", "order": "EC-20891", "customer": "C-147", "category": "Beauty", "channel": "Mobile App", "date": "2026-12-09", "leak": 224.85, "days_idle": 0}, {"state": "Churned", "order": "EC-20898", "customer": "C-346", "category": "Beauty", "channel": "Mobile App", "date": "2026-08-10", "leak": 224.85, "days_idle": 113}, {"state": "Active", "order": "EC-20912", "customer": "C-169", "category": "Electronics", "channel": "Mobile App", "date": "2026-06-08", "leak": 224.85, "days_idle": 53}, {"state": "Churned", "order": "EC-20918", "customer": "C-412", "category": "Electronics", "channel": "Mobile App", "date": "2026-02-07", "leak": 224.85, "days_idle": 79}, {"state": "Active", "order": "EC-20925", "customer": "C-107", "category": "Electronics", "channel": "Marketplace", "date": "2026-10-23", "leak": 224.85, "days_idle": 39}, {"state": "Active", "order": "EC-20927", "customer": "C-116", "category": "Home & Kitchen", "channel": "Mobile App", "date": "2026-07-26", "leak": 374.85, "days_idle": 0}, {"state": "Churned", "order": "EC-20930", "customer": "C-343", "category": "Home & Kitchen", "channel": "Web", "date": "2026-08-25", "leak": 224.85, "days_idle": 98}, {"state": "Active", "order": "EC-20942", "customer": "C-231", "category": "Fashion", "channel": "Mobile App", "date": "2026-11-15", "leak": 374.85, "days_idle": 16}, {"state": "Active", "order": "EC-20944", "customer": "C-351", "category": "Fashion", "channel": "Marketplace", "date": "2026-10-16", "leak": 224.85, "days_idle": 0}, {"state": "Active", "order": "EC-20947", "customer": "C-328", "category": "Electronics", "channel": "Web", "date": "2026-09-23", "leak": 224.85, "days_idle": 0}, {"state": "Churned", "order": "EC-20948", "customer": "C-236", "category": "Fashion", "channel": "Marketplace", "date": "2026-07-16", "leak": 74.85, "days_idle": 69}, {"state": "Churned", "order": "EC-20960", "customer": "C-432", "category": "Fashion", "channel": "Mobile App", "date": "2026-08-19", "leak": 74.85, "days_idle": 79}, {"state": "Active", "order": "EC-20969", "customer": "C-189", "category": "Grocery", "channel": "Marketplace", "date": "2026-10-15", "leak": 224.85, "days_idle": 47}, {"state": "Active", "order": "EC-20990", "customer": "C-331", "category": "Beauty", "channel": "Mobile App", "date": "2026-11-07", "leak": 74.85, "days_idle": 9}, {"state": "Active", "order": "EC-20993", "customer": "C-332", "category": "Beauty", "channel": "Mobile App", "date": "2026-11-08", "leak": 224.85, "days_idle": 23}, {"state": "Active", "order": "EC-21000", "customer": "C-215", "category": "Home & Kitchen", "channel": "Web", "date": "2026-07-25", "leak": 224.85, "days_idle": 9}, {"state": "Active", "order": "EC-21025", "customer": "C-279", "category": "Home & Kitchen", "channel": "Web", "date": "2026-06-10", "leak": 224.85, "days_idle": 8}, {"state": "Active", "order": "EC-21031", "customer": "C-254", "category": "Grocery", "channel": "Web", "date": "2026-10-07", "leak": 224.85, "days_idle": 55}, {"state": "Churned", "order": "EC-21032", "customer": "C-214", "category": "Electronics", "channel": "Mobile App", "date": "2026-09-24", "leak": 224.85, "days_idle": 68}, {"state": "Active", "order": "EC-21035", "customer": "C-397", "category": "Beauty", "channel": "Marketplace", "date": "2026-09-25", "leak": 224.85, "days_idle": 10}, {"state": "Active", "order": "EC-21059", "customer": "C-156", "category": "Grocery", "channel": "Mobile App", "date": "2026-06-29", "leak": 224.85, "days_idle": 22}, {"state": "Active", "order": "EC-21065", "customer": "C-186", "category": "Electronics", "channel": "Web", "date": "2026-05-09", "leak": 149.85, "days_idle": 48}, {"state": "Active", "order": "EC-21068", "customer": "C-242", "category": "Fashion", "channel": "Web", "date": "2026-10-30", "leak": 224.85, "days_idle": 32}, {"state": "Active", "order": "EC-21071", "customer": "C-178", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-11-11", "leak": 224.85, "days_idle": 20}, {"state": "Active", "order": "EC-21086", "customer": "C-393", "category": "Electronics", "channel": "Web", "date": "2026-09-10", "leak": 224.85, "days_idle": 12}, {"state": "Active", "order": "EC-21093", "customer": "C-419", "category": "Grocery", "channel": "Web", "date": "2026-11-26", "leak": 224.85, "days_idle": 0}, {"state": "Active", "order": "EC-21105", "customer": "C-407", "category": "Electronics", "channel": "Web", "date": "2026-04-07", "leak": 224.85, "days_idle": 36}, {"state": "Active", "order": "EC-21110", "customer": "C-430", "category": "Grocery", "channel": "Mobile App", "date": "2026-09-30", "leak": 224.85, "days_idle": 6}, {"state": "Churned", "order": "EC-21114", "customer": "C-240", "category": "Electronics", "channel": "Web", "date": "2026-08-16", "leak": 224.85, "days_idle": 101}, {"state": "Active", "order": "EC-21128", "customer": "C-309", "category": "Fashion", "channel": "Mobile App", "date": "2026-09-24", "leak": 149.85, "days_idle": 8}, {"state": "Active", "order": "EC-21134", "customer": "C-167", "category": "Grocery", "channel": "Mobile App", "date": "2026-09-25", "leak": 149.85, "days_idle": 0}, {"state": "Churned", "order": "EC-21135", "customer": "C-352", "category": "Home & Kitchen", "channel": "Web", "date": "2026-08-18", "leak": 224.85, "days_idle": 100}, {"state": "Active", "order": "EC-21155", "customer": "C-146", "category": "Beauty", "channel": "Web", "date": "2026-11-08", "leak": 224.85, "days_idle": 13}, {"state": "Active", "order": "EC-21173", "customer": "C-330", "category": "Grocery", "channel": "Mobile App", "date": "2026-09-16", "leak": 599.85, "days_idle": 2}, {"state": "Active", "order": "EC-21191", "customer": "C-205", "category": "Home & Kitchen", "channel": "Mobile App", "date": "2026-09-08", "leak": 599.85, "days_idle": 23}, {"state": "Churned", "order": "EC-21194", "customer": "C-246", "category": "Grocery", "channel": "Mobile App", "date": "2026-09-23", "leak": 224.85, "days_idle": 68}, {"state": "Active", "order": "EC-21197", "customer": "C-105", "category": "Grocery", "channel": "Mobile App", "date": "2026-05-09", "leak": 224.85, "days_idle": 32}]}</script>
-  <script>
-    const escapeHtml = (v) => String(v ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+  <dialog id="rowDialog" class="dialog">
+    <form method="dialog">
+      <div class="dialog-head">
+        <h3 id="dialogTitle">Record Details</h3>
+        <span id="dialogBadge" class="badge"></span>
+      </div>
+      <pre id="dialogBody"></pre>
+      <div class="dialog-actions">
+        <button id="toggleReviewBtn" class="btn-accent" type="button">Mark as Reviewed</button>
+        <button type="submit">Close</button>
+      </div>
+    </form>
+  </dialog>
 
-    const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-
-    const showBanner = (msg) => {
-      const el = document.getElementById("errorBanner");
-      if (!el) return;
-      el.textContent = msg;
-      el.style.display = "block";
-    };
-
-    let DATA = null;
-    try {
-      DATA = JSON.parse(document.getElementById("dashboard-data").textContent);
-    } catch (err) {
-      showBanner("Embedded dashboard JSON failed to parse: " + err.message);
-    }
-
-    if (DATA) {
-      const palette = ["#4f46e5", "#0ea5e9", "#f59e0b", "#10b981", "#ec4899", "#8b5cf6"];
-      const state = { q: "", category: "", customerState: "", sort: "leak-desc" };
-
-      const searchInput = document.getElementById("searchInput");
-      const categoryFilter = document.getElementById("categoryFilter");
-      const stateFilter = document.getElementById("stateFilter");
-      const sortSelect = document.getElementById("sortSelect");
-      const queueBody = document.getElementById("queueBody");
-      const catBars = document.getElementById("catBars");
-
-      DATA.categories.forEach((c) => {
-        const opt = document.createElement("option");
-        opt.value = c.category;
-        opt.textContent = c.category;
-        categoryFilter.appendChild(opt);
-      });
-
-      const fmtINR = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-      function renderCategories() {
-        catBars.innerHTML = "";
-        DATA.categories.forEach((c, i) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "bar-btn" + (state.category === c.category ? " active" : "");
-          const color = palette[i % palette.length];
-          const pct = Number(c.pct) || 0;
-          btn.innerHTML = `
-            <div class="bar-meta"><span>${escapeHtml(c.category)}</span><strong>${fmtINR(c.leak)}</strong></div>
-            <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color};"></div></div>
-          `;
-          btn.addEventListener("click", () => {
-            state.category = state.category === c.category ? "" : c.category;
-            categoryFilter.value = state.category;
-            render();
-          });
-          catBars.appendChild(btn);
-        });
-      }
-
-      function filteredRows() {
-        const q = state.q.trim().toLowerCase();
-        const rows = DATA.orders.filter((r) => {
-          if (state.category && r.category !== state.category) return false;
-          if (state.customerState && r.state !== state.customerState) return false;
-          if (q && ![r.order, r.customer, r.channel, r.category].some((v) => String(v || "").toLowerCase().includes(q))) return false;
-          return true;
-        });
-        const sorters = {
-          "leak-desc": (a, b) => b.leak - a.leak,
-          "leak-asc": (a, b) => a.leak - b.leak,
-          "date-desc": (a, b) => String(b.date).localeCompare(String(a.date)),
-          "date-asc": (a, b) => String(a.date).localeCompare(String(b.date)),
-          "state-desc": (a, b) => String(b.state).localeCompare(String(a.state)) || (b.leak - a.leak),
-        };
-        return [...rows].sort(sorters[state.sort] || sorters["leak-desc"]);
-      }
-
-      function render() {
-        renderCategories();
-        const rows = filteredRows();
-        const leakSum = rows.reduce((s, r) => s + Number(r.leak || 0), 0);
-        const churned = rows.filter((r) => r.state === "Churned").length;
-        const rate = rows.length ? ((churned / rows.length) * 100).toFixed(1) : "0.0";
-
-        document.getElementById("kpiOrders").textContent = String(rows.length);
-        document.getElementById("kpiOrdersMeta").textContent = `of ${DATA.orders_count} total leakage records`;
-        document.getElementById("kpiLeak").textContent = fmtINR(leakSum);
-        document.getElementById("kpiChurn").textContent = `${churned} / ${rows.length}`;
-        document.getElementById("kpiChurnMeta").textContent = `${rate}% churned in view`;
-        document.getElementById("queueCount").textContent = `${rows.length} rows`;
-
-        queueBody.innerHTML = rows.map((r) => {
-          const pill = r.state === "Churned"
-            ? '<span class="pill pill-warn">Churned</span>'
-            : '<span class="pill pill-ok">Active</span>';
-          return `<tr>
-            <td>${pill}</td>
-            <td class="mono">${escapeHtml(r.order)}</td>
-            <td class="mono">${escapeHtml(r.customer)}</td>
-            <td><span class="tag">${escapeHtml(r.category)}</span></td>
-            <td>${escapeHtml(r.channel)}</td>
-            <td>${escapeHtml(r.date)}</td>
-            <td class="num leak-amt">${fmtINR(r.leak)}</td>
-          </tr>`;
-        }).join("") || '<tr><td colspan="7" style="text-align:center;padding:24px;">No matching rows.</td></tr>';
-      }
-
-      searchInput.addEventListener("input", (e) => { state.q = e.target.value; render(); });
-      categoryFilter.addEventListener("change", (e) => { state.category = e.target.value; render(); });
-      stateFilter.addEventListener("change", (e) => { state.customerState = e.target.value; render(); });
-      sortSelect.addEventListener("change", (e) => { state.sort = e.target.value; render(); });
-
-      document.getElementById("resetBtn").addEventListener("click", () => {
-        state.q = ""; state.category = ""; state.customerState = ""; state.sort = "leak-desc";
-        searchInput.value = ""; categoryFilter.value = ""; stateFilter.value = ""; sortSelect.value = "leak-desc";
-        render();
-      });
-
-      document.getElementById("modeExec").addEventListener("click", () => {
-        document.body.classList.remove("ops");
-        document.getElementById("modeExec").classList.add("active");
-        document.getElementById("modeOps").classList.remove("active");
-      });
-      document.getElementById("modeOps").addEventListener("click", () => {
-        document.body.classList.add("ops");
-        document.getElementById("modeOps").classList.add("active");
-        document.getElementById("modeExec").classList.remove("active");
-      });
-      document.getElementById("toggleTheme").addEventListener("click", (e) => {
-        document.body.classList.toggle("dark");
-        e.target.textContent = document.body.classList.contains("dark") ? "Light Mode" : "Dark Mode";
-      });
-      document.getElementById("exportCsv").addEventListener("click", () => {
-        const rows = filteredRows();
-        const header = "state,order_id,customer_id,category,channel,order_date,est_leak,days_idle";
-        const lines = rows.map((r) => [
-          r.state, r.order, r.customer, r.category, r.channel, r.date, r.leak, r.days_idle
-        ].map(csvCell).join(","));
-        const blob = new Blob([[header, ...lines].join("
-")], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "filtered_leakage_queue.csv";
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      });
-
-      render();
-    }
-  </script>
+  <script src="app.js"></script>
 </body>
 </html>
