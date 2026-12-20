@@ -1,168 +1,203 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Commerce Churn &amp; Revenue Leakage Console</title>
-  <link rel="stylesheet" href="styles.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>E-commerce Churn &amp; Revenue Leakage</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <p class="eyebrow">Audit Console &bull; Live CSV View</p>
-      <h1>Churn &amp; Revenue Leakage</h1>
-      <p class="subtitle">Filter issues, inspect records, mark leaks reviewed, and export action lists.</p>
-    </div>
-    <div class="controls">
-      <label>
-        Search
-        <input id="searchInput" type="search" placeholder="Order or customer ID..." />
-      </label>
-      <label>
-        Channel
-        <select id="channelFilter">
-          <option value="ALL">All channels</option>
-        </select>
-      </label>
-      <label>
-        Category
-        <select id="categoryFilter">
-          <option value="ALL">All categories</option>
-        </select>
-      </label>
-      <label class="toggle-chip" title="Hide orders already marked Reviewed">
-        <input id="needsReviewOnly" type="checkbox" />
-        <span>Needs Review only</span>
-      </label>
-      <button id="exportBtn" class="btn-accent" type="button">Export Filtered CSV</button>
-      <button id="resetBtn" type="button">Reset</button>
-    </div>
-  </header>
-
   <main class="container">
-    <section class="kpis" aria-label="Key metrics">
-      <article class="kpi kpi-blue">
-        <span>Filtered Orders</span>
-        <strong id="kpiOrders">—</strong>
-        <small id="kpiOrdersNote">Active slice</small>
-      </article>
-      <article class="kpi kpi-emerald">
-        <span>Net Revenue</span>
-        <strong id="kpiRevenue">—</strong>
-        <small>After discounts &amp; refunds</small>
-      </article>
-      <article class="kpi kpi-amber">
-        <span>Unreviewed Leak (Est.)</span>
-        <strong id="kpiLeak">—</strong>
-        <small id="kpiReviewedNote">0 reviewed</small>
-      </article>
-      <article class="kpi kpi-rose">
-        <span>Churned Customers</span>
-        <strong id="kpiChurn">—</strong>
-        <small>60+ days inactive</small>
-      </article>
+    <h1>E-commerce Churn &amp; Revenue Leakage</h1>
+    <section class="kpis">
+      <div class="card"><span>Orders</span><strong>165</strong></div>
+      <div class="card"><span>Net Revenue</span><strong>₹1,987,752</strong></div>
+      <div class="card"><span>Est. Leak</span><strong>₹44,975.25</strong></div>
+      <div class="card"><span>Churned</span><strong>46 / 165</strong></div>
     </section>
-
-    <section class="insights-grid" aria-label="Executive takeaways">
-      <article class="insight-card">
-        <h3>1. Audit Refunds First</h3>
-        <p>Grocery (₹13,044) and Electronics (₹10,120) drive the largest SLA leak—reconcile those tickets before broader ops fixes.</p>
-      </article>
-      <article class="insight-card">
-        <h3>2. Check Promo ROI</h3>
-        <p>Beauty (₹41,280) and Fashion (₹39,383) carry heavy discounts—verify repeat-buyer lift vs. one-time coupon hunters.</p>
-      </article>
-      <article class="insight-card">
-        <h3>3. Target Win-Backs</h3>
-        <p>126 of 340 customers are 60+ days idle—prioritize high-revenue churned accounts for a controlled retention test.</p>
-      </article>
-    </section>
-
     <section class="panel">
-      <div class="panel-head">
-        <div>
-          <h2>Leakage by Category (Live)</h2>
-          <p class="panel-sub">Click a category bar to filter the queue; click again or hit Reset to clear.</p>
-        </div>
-        <button id="clearReviewsBtn" class="btn-ghost" type="button">Clear Reviewed Flags</button>
-      </div>
-      <div id="liveBars" class="bars" aria-label="Estimated leakage by category"></div>
+      <h2>Leakage by Category</h2>
+      <div class="bar-row"><span>Grocery</span><strong>₹13,043.70</strong></div>
+<div class="bar-row"><span>Electronics</span><strong>₹10,119.60</strong></div>
+<div class="bar-row"><span>Beauty</span><strong>₹7,420.05</strong></div>
+<div class="bar-row"><span>Home &amp; Kitchen</span><strong>₹7,270.95</strong></div>
+<div class="bar-row"><span>Fashion</span><strong>₹7,120.95</strong></div>
     </section>
-
     <section class="panel">
-      <div class="panel-head">
-        <div class="tabs" role="tablist">
-          <button class="tab active" data-tab="leakage" type="button">Leakage Queue</button>
-          <button class="tab" data-tab="churn" type="button">Churn Cohorts</button>
-          <button class="tab" data-tab="chart" type="button">Matplotlib Report</button>
-        </div>
-        <span id="rowCount" class="badge badge-neutral">0 rows</span>
-      </div>
-
-      <div id="view-leakage" class="view active">
-        <div class="table-wrap">
-          <table id="leakTable">
-            <thead>
-              <tr>
-                <th>Status</th>
-                <th>Order</th>
-                <th>Customer</th>
-                <th>Category</th>
-                <th>Channel</th>
-                <th>Date</th>
-                <th>Est. Leak</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div id="view-churn" class="view">
-        <div class="table-wrap">
-          <table id="churnTable">
-            <thead>
-              <tr>
-                <th>Customer</th>
-                <th>Orders</th>
-                <th>Last Order</th>
-                <th>Days Idle</th>
-                <th>Net Revenue</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div id="view-chart" class="view">
-        <img src="outputs/churn_and_leakage.png" alt="Matplotlib churn and leakage summary chart" class="chart-img" />
-      </div>
-
-      <p class="downloads">
-        Raw exports:
-        <a href="data/exports/category_summary.csv" download>category_summary.csv</a> &middot;
-        <a href="data/exports/revenue_leakage.csv" download>revenue_leakage.csv</a> &middot;
-        <a href="data/exports/customer_churn.csv" download>customer_churn.csv</a>
-      </p>
+      <h2>Leakage Queue (165 rows)</h2>
+      <table>
+        <thead>
+          <tr><th>Order</th><th>Customer</th><th>Category</th><th>Channel</th><th>Date</th><th>Est. Leak</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>EC-20003</td><td>C-219</td><td>Grocery</td><td>Marketplace</td><td>2026-10-07</td><td>₹149.85</td></tr>
+<tr><td>EC-20006</td><td>C-294</td><td>Electronics</td><td>Web</td><td>2026-09-24</td><td>₹74.85</td></tr>
+<tr><td>EC-20021</td><td>C-420</td><td>Home &amp; Kitchen</td><td>Marketplace</td><td>2026-11-08</td><td>₹149.85</td></tr>
+<tr><td>EC-20024</td><td>C-143</td><td>Beauty</td><td>Mobile App</td><td>2026-10-29</td><td>₹224.85</td></tr>
+<tr><td>EC-20027</td><td>C-161</td><td>Fashion</td><td>Mobile App</td><td>2026-05-09</td><td>₹74.85</td></tr>
+<tr><td>EC-20030</td><td>C-242</td><td>Beauty</td><td>Mobile App</td><td>2026-07-07</td><td>₹599.85</td></tr>
+<tr><td>EC-20031</td><td>C-224</td><td>Beauty</td><td>Web</td><td>2026-09-15</td><td>₹224.85</td></tr>
+<tr><td>EC-20036</td><td>C-107</td><td>Electronics</td><td>Mobile App</td><td>2026-08-18</td><td>₹374.85</td></tr>
+<tr><td>EC-20038</td><td>C-235</td><td>Beauty</td><td>Web</td><td>2026-11-07</td><td>₹224.85</td></tr>
+<tr><td>EC-20039</td><td>C-179</td><td>Fashion</td><td>Web</td><td>2026-11-16</td><td>₹599.85</td></tr>
+<tr><td>EC-20048</td><td>C-253</td><td>Electronics</td><td>Mobile App</td><td>2026-01-11</td><td>₹74.85</td></tr>
+<tr><td>EC-20050</td><td>C-358</td><td>Beauty</td><td>Web</td><td>2026-07-11</td><td>₹224.85</td></tr>
+<tr><td>EC-20072</td><td>C-215</td><td>Fashion</td><td>Mobile App</td><td>2026-11-19</td><td>₹149.85</td></tr>
+<tr><td>EC-20073</td><td>C-412</td><td>Electronics</td><td>Web</td><td>2026-03-09</td><td>₹224.85</td></tr>
+<tr><td>EC-20078</td><td>C-226</td><td>Home &amp; Kitchen</td><td>Marketplace</td><td>2026-09-30</td><td>₹224.85</td></tr>
+<tr><td>EC-20081</td><td>C-209</td><td>Electronics</td><td>Web</td><td>2026-07-09</td><td>₹599.85</td></tr>
+<tr><td>EC-20085</td><td>C-323</td><td>Beauty</td><td>Mobile App</td><td>2026-05-09</td><td>₹224.85</td></tr>
+<tr><td>EC-20096</td><td>C-450</td><td>Grocery</td><td>Mobile App</td><td>2026-03-09</td><td>₹599.85</td></tr>
+<tr><td>EC-20108</td><td>C-256</td><td>Home &amp; Kitchen</td><td>Mobile App</td><td>2026-08-18</td><td>₹74.85</td></tr>
+<tr><td>EC-20109</td><td>C-194</td><td>Fashion</td><td>Mobile App</td><td>2026-09-21</td><td>₹224.85</td></tr>
+<tr><td>EC-20114</td><td>C-126</td><td>Home &amp; Kitchen</td><td>Web</td><td>2026-11-14</td><td>₹374.85</td></tr>
+<tr><td>EC-20132</td><td>C-336</td><td>Beauty</td><td>Mobile App</td><td>2026-12-08</td><td>₹599.85</td></tr>
+<tr><td>EC-20138</td><td>C-174</td><td>Beauty</td><td>Mobile App</td><td>2026-11-13</td><td>₹224.85</td></tr>
+<tr><td>EC-20142</td><td>C-392</td><td>Beauty</td><td>Mobile App</td><td>2026-08-18</td><td>₹224.85</td></tr>
+<tr><td>EC-20144</td><td>C-357</td><td>Grocery</td><td>Web</td><td>2026-10-08</td><td>₹74.85</td></tr>
+<tr><td>EC-20150</td><td>C-128</td><td>Home &amp; Kitchen</td><td>Web</td><td>2026-09-09</td><td>₹149.85</td></tr>
+<tr><td>EC-20153</td><td>C-336</td><td>Home &amp; Kitchen</td><td>Web</td><td>2026-07-30</td><td>₹224.85</td></tr>
+<tr><td>EC-20156</td><td>C-295</td><td>Grocery</td><td>Web</td><td>2026-09-16</td><td>₹74.85</td></tr>
+<tr><td>EC-20162</td><td>C-273</td><td>Electronics</td><td>Web</td><td>2026-10-25</td><td>₹149.85</td></tr>
+<tr><td>EC-20166</td><td>C-431</td><td>Electronics</td><td>Marketplace</td><td>2026-09-14</td><td>₹224.85</td></tr>
+<tr><td>EC-20180</td><td>C-437</td><td>Grocery</td><td>Web</td><td>2026-11-23</td><td>₹74.85</td></tr>
+<tr><td>EC-20181</td><td>C-305</td><td>Beauty</td><td>Marketplace</td><td>2026-07-28</td><td>₹224.85</td></tr>
+<tr><td>EC-20183</td><td>C-419</td><td>Grocery</td><td>Marketplace</td><td>2026-08-25</td><td>₹599.85</td></tr>
+<tr><td>EC-20187</td><td>C-260</td><td>Beauty</td><td>Web</td><td>2026-08-09</td><td>₹224.85</td></tr>
+<tr><td>EC-20191</td><td>C-153</td><td>Grocery</td><td>Marketplace</td><td>2026-10-22</td><td>₹224.85</td></tr>
+<tr><td>EC-20195</td><td>C-389</td><td>Beauty</td><td>Mobile App</td><td>2026-11-23</td><td>₹74.85</td></tr>
+<tr><td>EC-20198</td><td>C-416</td><td>Electronics</td><td>Marketplace</td><td>2026-02-08</td><td>₹224.85</td></tr>
+<tr><td>EC-20207</td><td>C-285</td><td>Electronics</td><td>Web</td><td>2026-09-29</td><td>₹374.85</td></tr>
+<tr><td>EC-20213</td><td>C-421</td><td>Home &amp; Kitchen</td><td>Mobile App</td><td>2026-11-13</td><td>₹374.85</td></tr>
+<tr><td>EC-20216</td><td>C-139</td><td>Electronics</td><td>Marketplace</td><td>2026-04-08</td><td>₹599.85</td></tr>
+<tr><td>EC-20219</td><td>C-358</td><td>Fashion</td><td>Mobile App</td><td>2026-10-08</td><td>₹374.85</td></tr>
+<tr><td>EC-20240</td><td>C-140</td><td>Electronics</td><td>Web</td><td>2026-07-19</td><td>₹224.85</td></tr>
+<tr><td>EC-20248</td><td>C-379</td><td>Home &amp; Kitchen</td><td>Marketplace</td><td>2026-04-08</td><td>₹224.85</td></tr>
+<tr><td>EC-20254</td><td>C-354</td><td>Beauty</td><td>Web</td><td>2026-09-11</td><td>₹224.85</td></tr>
+<tr><td>EC-20258</td><td>C-414</td><td>Beauty</td><td>Web</td><td>2026-11-11</td><td>₹224.85</td></tr>
+<tr><td>EC-20264</td><td>C-365</td><td>Beauty</td><td>Marketplace</td><td>2026-09-24</td><td>₹224.85</td></tr>
+<tr><td>EC-20279</td><td>C-141</td><td>Electronics</td><td>Marketplace</td><td>2026-08-10</td><td>₹599.85</td></tr>
+<tr><td>EC-20297</td><td>C-301</td><td>Grocery</td><td>Marketplace</td><td>2026-05-09</td><td>₹599.85</td></tr>
+<tr><td>EC-20300</td><td>C-435</td><td>Grocery</td><td>Marketplace</td><td>2026-11-17</td><td>₹599.85</td></tr>
+<tr><td>EC-20303</td><td>C-314</td><td>Fashion</td><td>Web</td><td>2026-08-17</td><td>₹599.85</td></tr>
+<tr><td>EC-20312</td><td>C-170</td><td>Electronics</td><td>Marketplace</td><td>2026-09-29</td><td>₹74.85</td></tr>
+<tr><td>EC-20314</td><td>C-151</td><td>Fashion</td><td>Mobile App</td><td>2026-08-18</td><td>₹224.85</td></tr>
+<tr><td>EC-20318</td><td>C-252</td><td>Grocery</td><td>Marketplace</td><td>2026-08-22</td><td>₹374.85</td></tr>
+<tr><td>EC-20321</td><td>C-251</td><td>Grocery</td><td>Marketplace</td><td>2026-10-17</td><td>₹599.85</td></tr>
+<tr><td>EC-20333</td><td>C-128</td><td>Beauty</td><td>Mobile App</td><td>2026-07-17</td><td>₹74.85</td></tr>
+<tr><td>EC-20348</td><td>C-124</td><td>Home &amp; Kitchen</td><td>Marketplace</td><td>2026-08-18</td><td>₹224.85</td></tr>
+<tr><td>EC-20357</td><td>C-373</td><td>Home &amp; Kitchen</td><td>Web</td><td>2026-08-30</td><td>₹599.85</td></tr>
+<tr><td>EC-20376</td><td>C-191</td><td>Home &amp; Kitchen</td><td>Mobile App</td><td>2026-10-25</td><td>₹224.85</td></tr>
+<tr><td>EC-20381</td><td>C-282</td><td>Grocery</td><td>Web</td><td>2026-10-14</td><td>₹224.85</td></tr>
+<tr><td>EC-20391</td><td>C-347</td><td>Electronics</td><td>Web</td><td>2026-09-28</td><td>₹224.85</td></tr>
+<tr><td>EC-20398</td><td>C-207</td><td>Beauty</td><td>Web</td><td>2026-08-18</td><td>₹224.85</td></tr>
+<tr><td>EC-20399</td><td>C-171</td><td>Home &amp; Kitchen</td><td>Mobile App</td><td>2026-10-22</td><td>₹224.85</td></tr>
+<tr><td>EC-20401</td><td>C-359</td><td>Beauty</td><td>Marketplace</td><td>2026-08-30</td><td>₹224.85</td></tr>
+<tr><td>EC-20405</td><td>C-337</td><td>Grocery</td><td>Marketplace</td><td>2026-03-09</td><td>₹74.85</td></tr>
+<tr><td>EC-20411</td><td>C-181</td><td>Home &amp; Kitchen</td><td>Marketplace</td><td>2026-04-08</td><td>₹149.85</td></tr>
+<tr><td>EC-20414</td><td>C-205</td><td>Home &amp; Kitchen</td><td>Marketplace</td><td>2026-06-07</td><td>₹74.85</td></tr>
+<tr><td>EC-20420</td><td>C-405</td><td>Fashion</td><td>Marketplace</td><td>2026-08-14</td><td>₹149.85</td></tr>
+<tr><td>EC-20423</td><td>C-283</td><td>Electronics</td><td>Web</td><td>2026-12-10</td><td>₹374.85</td></tr>
+<tr><td>EC-20424</td><td>C-358</td><td>Beauty</td><td>Web</td><td>2026-08-16</td><td>₹224.85</td></tr>
+<tr><td>EC-20426</td><td>C-240</td><td>Fashion</td><td>Marketplace</td><td>2026-07-31</td><td>₹599.85</td></tr>
+<tr><td>EC-20456</td><td>C-370</td><td>Electronics</td><td>Web</td><td>2026-10-28</td><td>₹374.85</td></tr>
+<tr><td>EC-20459</td><td>C-359</td><td>Home &amp; Kitchen</td><td>Marketplace</td><td>2026-08-14</td><td>₹224.85</td></tr>
+<tr><td>EC-20477</td><td>C-112</td><td>Fashion</td><td>Marketplace</td><td>2026-08-16</td><td>₹74.85</td></tr>
+<tr><td>EC-20480</td><td>C-334</td><td>Electronics</td><td>Marketplace</td><td>2026-07-24</td><td>₹149.85</td></tr>
+<tr><td>EC-20498</td><td>C-314</td><td>Fashion</td><td>Marketplace</td><td>2026-07-14</td><td>₹74.85</td></tr>
+<tr><td>EC-20522</td><td>C-404</td><td>Grocery</td><td>Web</td><td>2026-06-07</td><td>₹149.85</td></tr>
+<tr><td>EC-20528</td><td>C-257</td><td>Beauty</td><td>Web</td><td>2026-09-24</td><td>₹74.85</td></tr>
+<tr><td>EC-20531</td><td>C-388</td><td>Electronics</td><td>Mobile App</td><td>2026-04-07</td><td>₹224.85</td></tr>
+<tr><td>EC-20537</td><td>C-144</td><td>Beauty</td><td>Marketplace</td><td>2026-08-17</td><td>₹224.85</td></tr>
+<tr><td>EC-20540</td><td>C-246</td><td>Grocery</td><td>Web</td><td>2026-09-24</td><td>₹374.85</td></tr>
+<tr><td>EC-20546</td><td>C-208</td><td>Beauty</td><td>Marketplace</td><td>2026-11-08</td><td>₹74.85</td></tr>
+<tr><td>EC-20553</td><td>C-213</td><td>Fashion</td><td>Marketplace</td><td>2026-09-23</td><td>₹224.85</td></tr>
+<tr><td>EC-20570</td><td>C-311</td><td>Electronics</td><td>Mobile App</td><td>2026-10-10</td><td>₹224.85</td></tr>
+<tr><td>EC-20579</td><td>C-405</td><td>Grocery</td><td>Web</td><td>2026-10-27</td><td>₹224.85</td></tr>
+<tr><td>EC-20597</td><td>C-157</td><td>Fashion</td><td>Marketplace</td><td>2026-10-21</td><td>₹74.85</td></tr>
+<tr><td>EC-20602</td><td>C-416</td><td>Electronics</td><td>Web</td><td>2026-08-14</td><td>₹224.85</td></tr>
+<tr><td>EC-20603</td><td>C-176</td><td>Grocery</td><td>Marketplace</td><td>2026-07-07</td><td>₹149.85</td></tr>
+<tr><td>EC-20605</td><td>C-242</td><td>Electronics</td><td>Marketplace</td><td>2026-07-13</td><td>₹224.85</td></tr>
+<tr><td>EC-20606</td><td>C-306</td><td>Fashion</td><td>Mobile App</td><td>2026-09-08</td><td>₹599.85</td></tr>
+<tr><td>EC-20611</td><td>C-269</td><td>Grocery</td><td>Marketplace</td><td>2026-08-29</td><td>₹224.85</td></tr>
+<tr><td>EC-20615</td><td>C-301</td><td>Fashion</td><td>Web</td><td>2026-05-09</td><td>₹74.85</td></tr>
+<tr><td>EC-20616</td><td>C-123</td><td>Grocery</td><td>Mobile App</td><td>2026-05-08</td><td>₹224.85</td></tr>
+<tr><td>EC-20627</td><td>C-116</td><td>Home &amp; Kitchen</td><td>Web</td><td>2026-08-30</td><td>₹224.85</td></tr>
+<tr><td>EC-20630</td><td>C-203</td><td>Grocery</td><td>Web</td><td>2026-08-28</td><td>₹599.85</td></tr>
+<tr><td>EC-20639</td><td>C-269</td><td>Home &amp; Kitchen</td><td>Web</td><td>2026-07-18</td><td>₹374.85</td></tr>
+<tr><td>EC-20663</td><td>C-345</td><td>Beauty</td><td>Web</td><td>2026-09-13</td><td>₹374.85</td></tr>
+<tr><td>EC-20681</td><td>C-122</td><td>Fashion</td><td>Marketplace</td><td>2026-10-27</td><td>₹224.85</td></tr>
+<tr><td>EC-20684</td><td>C-329</td><td>Grocery</td><td>Web</td><td>2026-10-18</td><td>₹149.85</td></tr>
+<tr><td>EC-20687</td><td>C-167</td><td>Electronics</td><td>Mobile App</td><td>2026-07-20</td><td>₹599.85</td></tr>
+<tr><td>EC-20690</td><td>C-100</td><td>Beauty</td><td>Marketplace</td><td>2026-09-22</td><td>₹224.85</td></tr>
+<tr><td>EC-20696</td><td>C-233</td><td>Grocery</td><td>Web</td><td>2026-09-21</td><td>₹224.85</td></tr>
+<tr><td>EC-20703</td><td>C-140</td><td>Grocery</td><td>Mobile App</td><td>2026-11-07</td><td>₹224.85</td></tr>
+<tr><td>EC-20705</td><td>C-203</td><td>Grocery</td><td>Web</td><td>2026-11-22</td><td>₹599.85</td></tr>
+<tr><td>EC-20711</td><td>C-154</td><td>Grocery</td><td>Mobile App</td><td>2026-04-09</td><td>₹74.85</td></tr>
+<tr><td>EC-20714</td><td>C-134</td><td>Beauty</td><td>Marketplace</td><td>2026-03-10</td><td>₹224.85</td></tr>
+<tr><td>EC-20723</td><td>C-277</td><td>Beauty</td><td>Marketplace</td><td>2026-05-08</td><td>₹74.85</td></tr>
+<tr><td>EC-20729</td><td>C-394</td><td>Fashion</td><td>Mobile App</td><td>2026-01-10</td><td>₹599.85</td></tr>
+<tr><td>EC-20735</td><td>C-162</td><td>Home &amp; Kitchen</td><td>Marketplace</td><td>2026-06-07</td><td>₹599.85</td></tr>
+<tr><td>EC-20740</td><td>C-409</td><td>Beauty</td><td>Web</td><td>2026-08-30</td><td>₹224.85</td></tr>
+<tr><td>EC-20744</td><td>C-368</td><td>Electronics</td><td>Mobile App</td><td>2026-09-17</td><td>₹224.85</td></tr>
+<tr><td>EC-20753</td><td>C-103</td><td>Grocery</td><td>Web</td><td>2026-08-17</td><td>₹599.85</td></tr>
+<tr><td>EC-20762</td><td>C-174</td><td>Electronics</td><td>Web</td><td>2026-12-11</td><td>₹599.85</td></tr>
+<tr><td>EC-20768</td><td>C-266</td><td>Electronics</td><td>Mobile App</td><td>2026-04-07</td><td>₹74.85</td></tr>
+<tr><td>EC-20771</td><td>C-374</td><td>Electronics</td><td>Mobile App</td><td>2026-02-10</td><td>₹224.85</td></tr>
+<tr><td>EC-20772</td><td>C-430</td><td>Home &amp; Kitchen</td><td>Web</td><td>2026-11-25</td><td>₹224.85</td></tr>
+<tr><td>EC-20773</td><td>C-283</td><td>Fashion</td><td>Web</td><td>2026-07-29</td><td>₹224.85</td></tr>
+<tr><td>EC-20779</td><td>C-437</td><td>Grocery</td><td>Web</td><td>2026-07-19</td><td>₹224.85</td></tr>
+<tr><td>EC-20789</td><td>C-385</td><td>Grocery</td><td>Web</td><td>2026-06-07</td><td>₹224.85</td></tr>
+<tr><td>EC-20804</td><td>C-178</td><td>Electronics</td><td>Marketplace</td><td>2026-08-08</td><td>₹599.85</td></tr>
+<tr><td>EC-20816</td><td>C-232</td><td>Grocery</td><td>Web</td><td>2026-10-08</td><td>₹599.85</td></tr>
+<tr><td>EC-20819</td><td>C-439</td><td>Home &amp; Kitchen</td><td>Mobile App</td><td>2026-09-17</td><td>₹224.85</td></tr>
+<tr><td>EC-20828</td><td>C-205</td><td>Fashion</td><td>Marketplace</td><td>2026-10-26</td><td>₹224.85</td></tr>
+<tr><td>EC-20834</td><td>C-168</td><td>Grocery</td><td>Marketplace</td><td>2026-04-09</td><td>₹374.85</td></tr>
+<tr><td>EC-20840</td><td>C-365</td><td>Grocery</td><td>Web</td><td>2026-07-11</td><td>₹374.85</td></tr>
+<tr><td>EC-20846</td><td>C-432</td><td>Fashion</td><td>Marketplace</td><td>2026-09-13</td><td>₹224.85</td></tr>
+<tr><td>EC-20852</td><td>C-102</td><td>Grocery</td><td>Web</td><td>2026-06-10</td><td>₹599.85</td></tr>
+<tr><td>EC-20863</td><td>C-166</td><td>Grocery</td><td>Marketplace</td><td>2026-07-20</td><td>₹224.85</td></tr>
+<tr><td>EC-20873</td><td>C-133</td><td>Fashion</td><td>Web</td><td>2026-05-09</td><td>₹374.85</td></tr>
+<tr><td>EC-20891</td><td>C-147</td><td>Beauty</td><td>Mobile App</td><td>2026-12-09</td><td>₹224.85</td></tr>
+<tr><td>EC-20898</td><td>C-346</td><td>Beauty</td><td>Mobile App</td><td>2026-08-10</td><td>₹224.85</td></tr>
+<tr><td>EC-20912</td><td>C-169</td><td>Electronics</td><td>Mobile App</td><td>2026-06-08</td><td>₹224.85</td></tr>
+<tr><td>EC-20918</td><td>C-412</td><td>Electronics</td><td>Mobile App</td><td>2026-02-07</td><td>₹224.85</td></tr>
+<tr><td>EC-20925</td><td>C-107</td><td>Electronics</td><td>Marketplace</td><td>2026-10-23</td><td>₹224.85</td></tr>
+<tr><td>EC-20927</td><td>C-116</td><td>Home &amp; Kitchen</td><td>Mobile App</td><td>2026-07-26</td><td>₹374.85</td></tr>
+<tr><td>EC-20930</td><td>C-343</td><td>Home &amp; Kitchen</td><td>Web</td><td>2026-08-25</td><td>₹224.85</td></tr>
+<tr><td>EC-20942</td><td>C-231</td><td>Fashion</td><td>Mobile App</td><td>2026-11-15</td><td>₹374.85</td></tr>
+<tr><td>EC-20944</td><td>C-351</td><td>Fashion</td><td>Marketplace</td><td>2026-10-16</td><td>₹224.85</td></tr>
+<tr><td>EC-20947</td><td>C-328</td><td>Electronics</td><td>Web</td><td>2026-09-23</td><td>₹224.85</td></tr>
+<tr><td>EC-20948</td><td>C-236</td><td>Fashion</td><td>Marketplace</td><td>2026-07-16</td><td>₹74.85</td></tr>
+<tr><td>EC-20960</td><td>C-432</td><td>Fashion</td><td>Mobile App</td><td>2026-08-19</td><td>₹74.85</td></tr>
+<tr><td>EC-20969</td><td>C-189</td><td>Grocery</td><td>Marketplace</td><td>2026-10-15</td><td>₹224.85</td></tr>
+<tr><td>EC-20990</td><td>C-331</td><td>Beauty</td><td>Mobile App</td><td>2026-11-07</td><td>₹74.85</td></tr>
+<tr><td>EC-20993</td><td>C-332</td><td>Beauty</td><td>Mobile App</td><td>2026-11-08</td><td>₹224.85</td></tr>
+<tr><td>EC-21000</td><td>C-215</td><td>Home &amp; Kitchen</td><td>Web</td><td>2026-07-25</td><td>₹224.85</td></tr>
+<tr><td>EC-21025</td><td>C-279</td><td>Home &amp; Kitchen</td><td>Web</td><td>2026-06-10</td><td>₹224.85</td></tr>
+<tr><td>EC-21031</td><td>C-254</td><td>Grocery</td><td>Web</td><td>2026-10-07</td><td>₹224.85</td></tr>
+<tr><td>EC-21032</td><td>C-214</td><td>Electronics</td><td>Mobile App</td><td>2026-09-24</td><td>₹224.85</td></tr>
+<tr><td>EC-21035</td><td>C-397</td><td>Beauty</td><td>Marketplace</td><td>2026-09-25</td><td>₹224.85</td></tr>
+<tr><td>EC-21059</td><td>C-156</td><td>Grocery</td><td>Mobile App</td><td>2026-06-29</td><td>₹224.85</td></tr>
+<tr><td>EC-21065</td><td>C-186</td><td>Electronics</td><td>Web</td><td>2026-05-09</td><td>₹149.85</td></tr>
+<tr><td>EC-21068</td><td>C-242</td><td>Fashion</td><td>Web</td><td>2026-10-30</td><td>₹224.85</td></tr>
+<tr><td>EC-21071</td><td>C-178</td><td>Home &amp; Kitchen</td><td>Marketplace</td><td>2026-11-11</td><td>₹224.85</td></tr>
+<tr><td>EC-21086</td><td>C-393</td><td>Electronics</td><td>Web</td><td>2026-09-10</td><td>₹224.85</td></tr>
+<tr><td>EC-21093</td><td>C-419</td><td>Grocery</td><td>Web</td><td>2026-11-26</td><td>₹224.85</td></tr>
+<tr><td>EC-21105</td><td>C-407</td><td>Electronics</td><td>Web</td><td>2026-04-07</td><td>₹224.85</td></tr>
+<tr><td>EC-21110</td><td>C-430</td><td>Grocery</td><td>Mobile App</td><td>2026-09-30</td><td>₹224.85</td></tr>
+<tr><td>EC-21114</td><td>C-240</td><td>Electronics</td><td>Web</td><td>2026-08-16</td><td>₹224.85</td></tr>
+<tr><td>EC-21128</td><td>C-309</td><td>Fashion</td><td>Mobile App</td><td>2026-09-24</td><td>₹149.85</td></tr>
+<tr><td>EC-21134</td><td>C-167</td><td>Grocery</td><td>Mobile App</td><td>2026-09-25</td><td>₹149.85</td></tr>
+<tr><td>EC-21135</td><td>C-352</td><td>Home &amp; Kitchen</td><td>Web</td><td>2026-08-18</td><td>₹224.85</td></tr>
+<tr><td>EC-21155</td><td>C-146</td><td>Beauty</td><td>Web</td><td>2026-11-08</td><td>₹224.85</td></tr>
+<tr><td>EC-21173</td><td>C-330</td><td>Grocery</td><td>Mobile App</td><td>2026-09-16</td><td>₹599.85</td></tr>
+<tr><td>EC-21191</td><td>C-205</td><td>Home &amp; Kitchen</td><td>Mobile App</td><td>2026-09-08</td><td>₹599.85</td></tr>
+<tr><td>EC-21194</td><td>C-246</td><td>Grocery</td><td>Mobile App</td><td>2026-09-23</td><td>₹224.85</td></tr>
+<tr><td>EC-21197</td><td>C-105</td><td>Grocery</td><td>Mobile App</td><td>2026-05-09</td><td>₹224.85</td></tr>
+        </tbody>
+      </table>
     </section>
   </main>
-
-  <dialog id="rowDialog" class="dialog">
-    <form method="dialog">
-      <div class="dialog-head">
-        <h3 id="dialogTitle">Record Details</h3>
-        <span id="dialogBadge" class="badge"></span>
-      </div>
-      <pre id="dialogBody"></pre>
-      <div class="dialog-actions">
-        <button id="toggleReviewBtn" class="btn-accent" type="button">Mark as Reviewed</button>
-        <button type="submit">Close</button>
-      </div>
-    </form>
-  </dialog>
-
-  <script src="app.js"></script>
 </body>
 </html>
