@@ -6,8 +6,9 @@
   <title>E-commerce Churn &amp; Revenue Leakage</title>
   <style>
     :root {
-      --bg: #f6f7fb;
+      --bg: #f4f6fb;
       --surface: #ffffff;
+      --surface-2: #f8fafc;
       --ink: #0f172a;
       --muted: #64748b;
       --border: #e2e8f0;
@@ -15,7 +16,16 @@
       --emerald: #059669;
       --amber: #d97706;
       --rose: #e11d48;
-      --shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.12);
+      --shadow: 0 12px 32px -14px rgba(15, 23, 42, 0.14);
+    }
+    body.dark {
+      --bg: #090d1a;
+      --surface: #11182c;
+      --surface-2: #17203a;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --border: #24304d;
+      --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55);
     }
     * { box-sizing: border-box; }
     body {
@@ -23,26 +33,37 @@
       font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
       color: var(--ink);
       background:
-        radial-gradient(900px 420px at 10% -5%, rgba(79, 70, 229, 0.12), transparent 60%),
-        radial-gradient(760px 380px at 95% 0%, rgba(14, 165, 233, 0.12), transparent 55%),
+        radial-gradient(920px 440px at 8% -6%, rgba(79, 70, 229, 0.16), transparent 60%),
+        radial-gradient(780px 400px at 96% 0%, rgba(14, 165, 233, 0.14), transparent 55%),
         var(--bg);
-      padding: 32px 20px 64px;
+      padding: 28px 18px 64px;
+      transition: background 0.2s ease, color 0.2s ease;
     }
-    .container { max-width: 1180px; margin: 0 auto; }
+    .container { max-width: 1220px; margin: 0 auto; }
     .hero {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
-      gap: 16px; margin-bottom: 24px;
+      gap: 16px; margin-bottom: 22px;
     }
     .eyebrow {
-      display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: 0.08em;
-      text-transform: uppercase; color: var(--indigo);
-      background: rgba(79, 70, 229, 0.1); padding: 6px 10px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--indigo); background: rgba(79, 70, 229, 0.12);
+      padding: 6px 12px; border-radius: 999px;
     }
     h1 { margin: 10px 0 6px; font-size: clamp(26px, 3.4vw, 38px); letter-spacing: -0.025em; }
-    .subtitle { margin: 0; color: var(--muted); font-size: 15px; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 14px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+      padding: 9px 14px; border-radius: 12px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--indigo); transform: translateY(-1px); }
+    .btn.active { background: var(--indigo); color: #fff; border-color: var(--indigo); }
+
     .kpis {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 16px; margin-bottom: 24px;
+      gap: 16px; margin-bottom: 20px;
     }
     .card {
       position: relative; overflow: hidden;
@@ -56,94 +77,158 @@
     .card.rev { --accent: var(--emerald); }
     .card.leak { --accent: var(--rose); }
     .card.churn { --accent: var(--amber); }
-    .label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-    .value { margin-top: 8px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+    .label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .value { margin-top: 8px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
     .meta { margin-top: 6px; font-size: 13px; color: var(--muted); }
+
+    .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; margin-bottom: 20px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
     .panel {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 18px; padding: 24px; box-shadow: var(--shadow); margin-bottom: 24px;
+      border-radius: 18px; padding: 22px; box-shadow: var(--shadow); margin-bottom: 20px;
     }
-    .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
     h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
-    .bar-item { margin-bottom: 14px; }
-    .bar-item:last-child { margin-bottom: 0; }
+
+    .bar-btn {
+      width: 100%; text-align: left; background: transparent; border: 1px solid transparent;
+      border-radius: 12px; padding: 8px 10px; cursor: pointer; color: var(--ink); margin-bottom: 6px;
+    }
+    .bar-btn:hover, .bar-btn.active { background: var(--surface-2); border-color: var(--indigo); }
     .bar-meta { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
-    .bar-track { height: 10px; background: #eef2f7; border-radius: 999px; overflow: hidden; }
+    .bar-track { height: 10px; background: rgba(148, 163, 184, 0.2); border-radius: 999px; overflow: hidden; }
     .bar-fill { height: 100%; border-radius: 999px; }
-    .table-wrap { overflow-x: auto; max-height: 540px; border: 1px solid var(--border); border-radius: 14px; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+
+    .callout {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 16px; margin-bottom: 12px;
+    }
+    .callout strong { display: block; font-size: 14px; margin-bottom: 4px; }
+    .callout span { font-size: 13px; color: var(--muted); }
+
+    .controls {
+      display: grid; grid-template-columns: 1.5fr repeat(3, minmax(140px, 1fr)) auto;
+      gap: 10px; margin-bottom: 14px;
+    }
+    @media (max-width: 900px) { .controls { grid-template-columns: 1fr 1fr; } }
+    .input, .select {
+      width: 100%; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); font-size: 13px;
+    }
+    .table-wrap { overflow: auto; max-height: 520px; border: 1px solid var(--border); border-radius: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
     thead th {
-      position: sticky; top: 0; z-index: 1;
-      background: #f8fafc; color: #334155; text-align: left;
-      font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;
+      position: sticky; top: 0; z-index: 1; background: var(--surface-2); color: var(--muted);
+      text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em;
       padding: 12px 14px; border-bottom: 1px solid var(--border);
     }
-    tbody td { padding: 11px 14px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; }
-    tbody tr:hover { background: #f8faff; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; }
+    tbody td { padding: 11px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    tbody tr:hover { background: var(--surface-2); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .leak-amt { font-weight: 700; color: var(--rose); }
-    .tag { background: #eef2ff; color: #3730a3; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-    .pill-warn { background: #fff1f2; color: #be123c; }
-    .pill-ok { background: #ecfdf5; color: #047857; }
+    .tag { background: rgba(79, 70, 229, 0.12); color: var(--indigo); padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+    .pill-warn { background: rgba(225, 29, 72, 0.14); color: var(--rose); }
+    .pill-ok { background: rgba(5, 150, 105, 0.14); color: var(--emerald); }
+    body.ops .insights-panel { display: none; }
   </style>
 </head>
 <body>
   <main class="container">
     <header class="hero">
       <div>
-        <span class="eyebrow">Revenue Intelligence Snapshot</span>
+        <span class="eyebrow">Revenue &amp; Churn Studio</span>
         <h1>E-commerce Churn &amp; Revenue Leakage</h1>
-        <p class="subtitle">Static build generated from CSV exports — refund leaks, category pressure, and customer churn.</p>
+        <p class="subtitle">Embedded CSV build — interactive search, sorting, category drill-down, and view modes.</p>
+      </div>
+      <div class="toolbar">
+        <button class="btn active" id="modeExec" type="button">Executive Model</button>
+        <button class="btn" id="modeOps" type="button">Ops Queue</button>
+        <button class="btn" id="toggleTheme" type="button">Dark Mode</button>
+        <button class="btn" id="exportCsv" type="button">Export View CSV</button>
       </div>
     </header>
 
     <section class="kpis">
       <div class="card">
-        <div class="label">Tracked Orders</div>
-        <div class="value">165</div>
-        <div class="meta">Leakage queue records</div>
+        <div class="label">Visible Orders</div>
+        <div class="value" id="kpiOrders">165</div>
+        <div class="meta" id="kpiOrdersMeta">of 165 total leakage records</div>
       </div>
       <div class="card rev">
         <div class="label">Net Revenue</div>
         <div class="value">₹1,987,752</div>
-        <div class="meta">Across all categories</div>
+        <div class="meta">Across all product categories</div>
       </div>
       <div class="card leak">
-        <div class="label">Estimated Leak</div>
-        <div class="value">₹44,975.25</div>
-        <div class="meta">Unlogged SLA refund gap</div>
+        <div class="label">Filtered Leak</div>
+        <div class="value" id="kpiLeak">₹44,975.25</div>
+        <div class="meta">Total unlogged SLA refund gap</div>
       </div>
       <div class="card churn">
         <div class="label">Churned Accounts</div>
-        <div class="value">46 / 165</div>
-        <div class="meta">27.9% of queued orders</div>
+        <div class="value" id="kpiChurn">46 / 165</div>
+        <div class="meta" id="kpiChurnMeta">27.9% churned in view</div>
       </div>
     </section>
 
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Leakage by Category</h2>
-        <span class="meta">Ranked by estimated leak</span>
+    <section class="grid-2 insights-panel">
+      <div class="panel" style="margin-bottom:0;">
+        <div class="panel-head">
+          <h2>Leakage by Category</h2>
+          <span class="meta" id="catHint">Click a bar to filter</span>
+        </div>
+        <div id="catBars"></div>
       </div>
-      <div class="bar-item">  <div class="bar-meta"><span>Grocery</span><strong>₹13,043.70</strong></div>  <div class="bar-track"><div class="bar-fill" style="width:100.0%;background:#4f46e5;"></div></div></div>
-<div class="bar-item">  <div class="bar-meta"><span>Electronics</span><strong>₹10,119.60</strong></div>  <div class="bar-track"><div class="bar-fill" style="width:77.6%;background:#0ea5e9;"></div></div></div>
-<div class="bar-item">  <div class="bar-meta"><span>Beauty</span><strong>₹7,420.05</strong></div>  <div class="bar-track"><div class="bar-fill" style="width:56.9%;background:#f59e0b;"></div></div></div>
-<div class="bar-item">  <div class="bar-meta"><span>Home &amp; Kitchen</span><strong>₹7,270.95</strong></div>  <div class="bar-track"><div class="bar-fill" style="width:55.7%;background:#10b981;"></div></div></div>
-<div class="bar-item">  <div class="bar-meta"><span>Fashion</span><strong>₹7,120.95</strong></div>  <div class="bar-track"><div class="bar-fill" style="width:54.6%;background:#ec4899;"></div></div></div>
+      <div class="panel" style="margin-bottom:0;">
+        <div class="panel-head">
+          <h2>Priority Model Notes</h2>
+          <span class="meta">Auto-ranked</span>
+        </div>
+        <div class="callout">
+          <strong>1. Highest-Leak Category</strong>
+          <span>Grocery leads estimated leakage at ₹13,043.70.</span>
+        </div>
+        <div class="callout">
+          <strong>2. Retention Exposure</strong>
+          <span>46 of 165 queued orders belong to churned customers (27.9%).</span>
+        </div>
+        <div class="callout">
+          <strong>3. Audit Workflow</strong>
+          <span>Filter by category or churn status, sort by leak amount, then export the slice.</span>
+        </div>
+      </div>
     </section>
 
     <section class="panel">
       <div class="panel-head">
         <h2>Leakage Queue</h2>
-        <span class="meta">165 rows</span>
+        <span class="meta" id="queueCount">165 rows</span>
+      </div>
+      <div class="controls">
+        <input class="input" id="searchInput" type="search" placeholder="Search order ID, customer ID, or channel...">
+        <select class="select" id="categoryFilter"><option value="">All Categories</option></select>
+        <select class="select" id="stateFilter">
+          <option value="">All Customer States</option>
+          <option value="Churned">Churned Only</option>
+          <option value="Active">Active Only</option>
+        </select>
+        <select class="select" id="sortSelect">
+          <option value="leak-desc">Sort: Leak (High → Low)</option>
+          <option value="leak-asc">Sort: Leak (Low → High)</option>
+          <option value="date-desc">Sort: Date (Newest)</option>
+          <option value="date-asc">Sort: Date (Oldest)</option>
+          <option value="state-desc">Sort: Churned First</option>
+        </select>
+        <button class="btn" id="resetBtn" type="button">Reset</button>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Customer State</th>
+              <th>State</th>
               <th>Order</th>
               <th>Customer</th>
               <th>Category</th>
@@ -152,176 +237,139 @@
               <th class="num">Est. Leak</th>
             </tr>
           </thead>
-          <tbody>
-            <tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20003</td><td class='mono'>C-219</td><td><span class='tag'>Grocery</span></td><td>Marketplace</td><td>2026-10-07</td><td class='num leak-amt'>₹149.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20006</td><td class='mono'>C-294</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-09-24</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20021</td><td class='mono'>C-420</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Marketplace</td><td>2026-11-08</td><td class='num leak-amt'>₹149.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20024</td><td class='mono'>C-143</td><td><span class='tag'>Beauty</span></td><td>Mobile App</td><td>2026-10-29</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20027</td><td class='mono'>C-161</td><td><span class='tag'>Fashion</span></td><td>Mobile App</td><td>2026-05-09</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20030</td><td class='mono'>C-242</td><td><span class='tag'>Beauty</span></td><td>Mobile App</td><td>2026-07-07</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20031</td><td class='mono'>C-224</td><td><span class='tag'>Beauty</span></td><td>Web</td><td>2026-09-15</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20036</td><td class='mono'>C-107</td><td><span class='tag'>Electronics</span></td><td>Mobile App</td><td>2026-08-18</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20038</td><td class='mono'>C-235</td><td><span class='tag'>Beauty</span></td><td>Web</td><td>2026-11-07</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20039</td><td class='mono'>C-179</td><td><span class='tag'>Fashion</span></td><td>Web</td><td>2026-11-16</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20048</td><td class='mono'>C-253</td><td><span class='tag'>Electronics</span></td><td>Mobile App</td><td>2026-01-11</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20050</td><td class='mono'>C-358</td><td><span class='tag'>Beauty</span></td><td>Web</td><td>2026-07-11</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20072</td><td class='mono'>C-215</td><td><span class='tag'>Fashion</span></td><td>Mobile App</td><td>2026-11-19</td><td class='num leak-amt'>₹149.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20073</td><td class='mono'>C-412</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-03-09</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20078</td><td class='mono'>C-226</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Marketplace</td><td>2026-09-30</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20081</td><td class='mono'>C-209</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-07-09</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20085</td><td class='mono'>C-323</td><td><span class='tag'>Beauty</span></td><td>Mobile App</td><td>2026-05-09</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20096</td><td class='mono'>C-450</td><td><span class='tag'>Grocery</span></td><td>Mobile App</td><td>2026-03-09</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20108</td><td class='mono'>C-256</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Mobile App</td><td>2026-08-18</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20109</td><td class='mono'>C-194</td><td><span class='tag'>Fashion</span></td><td>Mobile App</td><td>2026-09-21</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20114</td><td class='mono'>C-126</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Web</td><td>2026-11-14</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20132</td><td class='mono'>C-336</td><td><span class='tag'>Beauty</span></td><td>Mobile App</td><td>2026-12-08</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20138</td><td class='mono'>C-174</td><td><span class='tag'>Beauty</span></td><td>Mobile App</td><td>2026-11-13</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20142</td><td class='mono'>C-392</td><td><span class='tag'>Beauty</span></td><td>Mobile App</td><td>2026-08-18</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20144</td><td class='mono'>C-357</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-10-08</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20150</td><td class='mono'>C-128</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Web</td><td>2026-09-09</td><td class='num leak-amt'>₹149.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20153</td><td class='mono'>C-336</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Web</td><td>2026-07-30</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20156</td><td class='mono'>C-295</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-09-16</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20162</td><td class='mono'>C-273</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-10-25</td><td class='num leak-amt'>₹149.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20166</td><td class='mono'>C-431</td><td><span class='tag'>Electronics</span></td><td>Marketplace</td><td>2026-09-14</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20180</td><td class='mono'>C-437</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-11-23</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20181</td><td class='mono'>C-305</td><td><span class='tag'>Beauty</span></td><td>Marketplace</td><td>2026-07-28</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20183</td><td class='mono'>C-419</td><td><span class='tag'>Grocery</span></td><td>Marketplace</td><td>2026-08-25</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20187</td><td class='mono'>C-260</td><td><span class='tag'>Beauty</span></td><td>Web</td><td>2026-08-09</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20191</td><td class='mono'>C-153</td><td><span class='tag'>Grocery</span></td><td>Marketplace</td><td>2026-10-22</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20195</td><td class='mono'>C-389</td><td><span class='tag'>Beauty</span></td><td>Mobile App</td><td>2026-11-23</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20198</td><td class='mono'>C-416</td><td><span class='tag'>Electronics</span></td><td>Marketplace</td><td>2026-02-08</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20207</td><td class='mono'>C-285</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-09-29</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20213</td><td class='mono'>C-421</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Mobile App</td><td>2026-11-13</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20216</td><td class='mono'>C-139</td><td><span class='tag'>Electronics</span></td><td>Marketplace</td><td>2026-04-08</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20219</td><td class='mono'>C-358</td><td><span class='tag'>Fashion</span></td><td>Mobile App</td><td>2026-10-08</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20240</td><td class='mono'>C-140</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-07-19</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20248</td><td class='mono'>C-379</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Marketplace</td><td>2026-04-08</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20254</td><td class='mono'>C-354</td><td><span class='tag'>Beauty</span></td><td>Web</td><td>2026-09-11</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20258</td><td class='mono'>C-414</td><td><span class='tag'>Beauty</span></td><td>Web</td><td>2026-11-11</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20264</td><td class='mono'>C-365</td><td><span class='tag'>Beauty</span></td><td>Marketplace</td><td>2026-09-24</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20279</td><td class='mono'>C-141</td><td><span class='tag'>Electronics</span></td><td>Marketplace</td><td>2026-08-10</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20297</td><td class='mono'>C-301</td><td><span class='tag'>Grocery</span></td><td>Marketplace</td><td>2026-05-09</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20300</td><td class='mono'>C-435</td><td><span class='tag'>Grocery</span></td><td>Marketplace</td><td>2026-11-17</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20303</td><td class='mono'>C-314</td><td><span class='tag'>Fashion</span></td><td>Web</td><td>2026-08-17</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20312</td><td class='mono'>C-170</td><td><span class='tag'>Electronics</span></td><td>Marketplace</td><td>2026-09-29</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20314</td><td class='mono'>C-151</td><td><span class='tag'>Fashion</span></td><td>Mobile App</td><td>2026-08-18</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20318</td><td class='mono'>C-252</td><td><span class='tag'>Grocery</span></td><td>Marketplace</td><td>2026-08-22</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20321</td><td class='mono'>C-251</td><td><span class='tag'>Grocery</span></td><td>Marketplace</td><td>2026-10-17</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20333</td><td class='mono'>C-128</td><td><span class='tag'>Beauty</span></td><td>Mobile App</td><td>2026-07-17</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20348</td><td class='mono'>C-124</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Marketplace</td><td>2026-08-18</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20357</td><td class='mono'>C-373</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Web</td><td>2026-08-30</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20376</td><td class='mono'>C-191</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Mobile App</td><td>2026-10-25</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20381</td><td class='mono'>C-282</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-10-14</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20391</td><td class='mono'>C-347</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-09-28</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20398</td><td class='mono'>C-207</td><td><span class='tag'>Beauty</span></td><td>Web</td><td>2026-08-18</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20399</td><td class='mono'>C-171</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Mobile App</td><td>2026-10-22</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20401</td><td class='mono'>C-359</td><td><span class='tag'>Beauty</span></td><td>Marketplace</td><td>2026-08-30</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20405</td><td class='mono'>C-337</td><td><span class='tag'>Grocery</span></td><td>Marketplace</td><td>2026-03-09</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20411</td><td class='mono'>C-181</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Marketplace</td><td>2026-04-08</td><td class='num leak-amt'>₹149.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20414</td><td class='mono'>C-205</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Marketplace</td><td>2026-06-07</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20420</td><td class='mono'>C-405</td><td><span class='tag'>Fashion</span></td><td>Marketplace</td><td>2026-08-14</td><td class='num leak-amt'>₹149.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20423</td><td class='mono'>C-283</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-12-10</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20424</td><td class='mono'>C-358</td><td><span class='tag'>Beauty</span></td><td>Web</td><td>2026-08-16</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20426</td><td class='mono'>C-240</td><td><span class='tag'>Fashion</span></td><td>Marketplace</td><td>2026-07-31</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20456</td><td class='mono'>C-370</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-10-28</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20459</td><td class='mono'>C-359</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Marketplace</td><td>2026-08-14</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20477</td><td class='mono'>C-112</td><td><span class='tag'>Fashion</span></td><td>Marketplace</td><td>2026-08-16</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20480</td><td class='mono'>C-334</td><td><span class='tag'>Electronics</span></td><td>Marketplace</td><td>2026-07-24</td><td class='num leak-amt'>₹149.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20498</td><td class='mono'>C-314</td><td><span class='tag'>Fashion</span></td><td>Marketplace</td><td>2026-07-14</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20522</td><td class='mono'>C-404</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-06-07</td><td class='num leak-amt'>₹149.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20528</td><td class='mono'>C-257</td><td><span class='tag'>Beauty</span></td><td>Web</td><td>2026-09-24</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20531</td><td class='mono'>C-388</td><td><span class='tag'>Electronics</span></td><td>Mobile App</td><td>2026-04-07</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20537</td><td class='mono'>C-144</td><td><span class='tag'>Beauty</span></td><td>Marketplace</td><td>2026-08-17</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20540</td><td class='mono'>C-246</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-09-24</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20546</td><td class='mono'>C-208</td><td><span class='tag'>Beauty</span></td><td>Marketplace</td><td>2026-11-08</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20553</td><td class='mono'>C-213</td><td><span class='tag'>Fashion</span></td><td>Marketplace</td><td>2026-09-23</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20570</td><td class='mono'>C-311</td><td><span class='tag'>Electronics</span></td><td>Mobile App</td><td>2026-10-10</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20579</td><td class='mono'>C-405</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-10-27</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20597</td><td class='mono'>C-157</td><td><span class='tag'>Fashion</span></td><td>Marketplace</td><td>2026-10-21</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20602</td><td class='mono'>C-416</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-08-14</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20603</td><td class='mono'>C-176</td><td><span class='tag'>Grocery</span></td><td>Marketplace</td><td>2026-07-07</td><td class='num leak-amt'>₹149.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20605</td><td class='mono'>C-242</td><td><span class='tag'>Electronics</span></td><td>Marketplace</td><td>2026-07-13</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20606</td><td class='mono'>C-306</td><td><span class='tag'>Fashion</span></td><td>Mobile App</td><td>2026-09-08</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20611</td><td class='mono'>C-269</td><td><span class='tag'>Grocery</span></td><td>Marketplace</td><td>2026-08-29</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20615</td><td class='mono'>C-301</td><td><span class='tag'>Fashion</span></td><td>Web</td><td>2026-05-09</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20616</td><td class='mono'>C-123</td><td><span class='tag'>Grocery</span></td><td>Mobile App</td><td>2026-05-08</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20627</td><td class='mono'>C-116</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Web</td><td>2026-08-30</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20630</td><td class='mono'>C-203</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-08-28</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20639</td><td class='mono'>C-269</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Web</td><td>2026-07-18</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20663</td><td class='mono'>C-345</td><td><span class='tag'>Beauty</span></td><td>Web</td><td>2026-09-13</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20681</td><td class='mono'>C-122</td><td><span class='tag'>Fashion</span></td><td>Marketplace</td><td>2026-10-27</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20684</td><td class='mono'>C-329</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-10-18</td><td class='num leak-amt'>₹149.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20687</td><td class='mono'>C-167</td><td><span class='tag'>Electronics</span></td><td>Mobile App</td><td>2026-07-20</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20690</td><td class='mono'>C-100</td><td><span class='tag'>Beauty</span></td><td>Marketplace</td><td>2026-09-22</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20696</td><td class='mono'>C-233</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-09-21</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20703</td><td class='mono'>C-140</td><td><span class='tag'>Grocery</span></td><td>Mobile App</td><td>2026-11-07</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20705</td><td class='mono'>C-203</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-11-22</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20711</td><td class='mono'>C-154</td><td><span class='tag'>Grocery</span></td><td>Mobile App</td><td>2026-04-09</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20714</td><td class='mono'>C-134</td><td><span class='tag'>Beauty</span></td><td>Marketplace</td><td>2026-03-10</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20723</td><td class='mono'>C-277</td><td><span class='tag'>Beauty</span></td><td>Marketplace</td><td>2026-05-08</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20729</td><td class='mono'>C-394</td><td><span class='tag'>Fashion</span></td><td>Mobile App</td><td>2026-01-10</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20735</td><td class='mono'>C-162</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Marketplace</td><td>2026-06-07</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20740</td><td class='mono'>C-409</td><td><span class='tag'>Beauty</span></td><td>Web</td><td>2026-08-30</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20744</td><td class='mono'>C-368</td><td><span class='tag'>Electronics</span></td><td>Mobile App</td><td>2026-09-17</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20753</td><td class='mono'>C-103</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-08-17</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20762</td><td class='mono'>C-174</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-12-11</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20768</td><td class='mono'>C-266</td><td><span class='tag'>Electronics</span></td><td>Mobile App</td><td>2026-04-07</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20771</td><td class='mono'>C-374</td><td><span class='tag'>Electronics</span></td><td>Mobile App</td><td>2026-02-10</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20772</td><td class='mono'>C-430</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Web</td><td>2026-11-25</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20773</td><td class='mono'>C-283</td><td><span class='tag'>Fashion</span></td><td>Web</td><td>2026-07-29</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20779</td><td class='mono'>C-437</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-07-19</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20789</td><td class='mono'>C-385</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-06-07</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20804</td><td class='mono'>C-178</td><td><span class='tag'>Electronics</span></td><td>Marketplace</td><td>2026-08-08</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20816</td><td class='mono'>C-232</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-10-08</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20819</td><td class='mono'>C-439</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Mobile App</td><td>2026-09-17</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20828</td><td class='mono'>C-205</td><td><span class='tag'>Fashion</span></td><td>Marketplace</td><td>2026-10-26</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20834</td><td class='mono'>C-168</td><td><span class='tag'>Grocery</span></td><td>Marketplace</td><td>2026-04-09</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20840</td><td class='mono'>C-365</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-07-11</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20846</td><td class='mono'>C-432</td><td><span class='tag'>Fashion</span></td><td>Marketplace</td><td>2026-09-13</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20852</td><td class='mono'>C-102</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-06-10</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20863</td><td class='mono'>C-166</td><td><span class='tag'>Grocery</span></td><td>Marketplace</td><td>2026-07-20</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20873</td><td class='mono'>C-133</td><td><span class='tag'>Fashion</span></td><td>Web</td><td>2026-05-09</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20891</td><td class='mono'>C-147</td><td><span class='tag'>Beauty</span></td><td>Mobile App</td><td>2026-12-09</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20898</td><td class='mono'>C-346</td><td><span class='tag'>Beauty</span></td><td>Mobile App</td><td>2026-08-10</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20912</td><td class='mono'>C-169</td><td><span class='tag'>Electronics</span></td><td>Mobile App</td><td>2026-06-08</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20918</td><td class='mono'>C-412</td><td><span class='tag'>Electronics</span></td><td>Mobile App</td><td>2026-02-07</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20925</td><td class='mono'>C-107</td><td><span class='tag'>Electronics</span></td><td>Marketplace</td><td>2026-10-23</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20927</td><td class='mono'>C-116</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Mobile App</td><td>2026-07-26</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20930</td><td class='mono'>C-343</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Web</td><td>2026-08-25</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20942</td><td class='mono'>C-231</td><td><span class='tag'>Fashion</span></td><td>Mobile App</td><td>2026-11-15</td><td class='num leak-amt'>₹374.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20944</td><td class='mono'>C-351</td><td><span class='tag'>Fashion</span></td><td>Marketplace</td><td>2026-10-16</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20947</td><td class='mono'>C-328</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-09-23</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20948</td><td class='mono'>C-236</td><td><span class='tag'>Fashion</span></td><td>Marketplace</td><td>2026-07-16</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-20960</td><td class='mono'>C-432</td><td><span class='tag'>Fashion</span></td><td>Mobile App</td><td>2026-08-19</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20969</td><td class='mono'>C-189</td><td><span class='tag'>Grocery</span></td><td>Marketplace</td><td>2026-10-15</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20990</td><td class='mono'>C-331</td><td><span class='tag'>Beauty</span></td><td>Mobile App</td><td>2026-11-07</td><td class='num leak-amt'>₹74.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-20993</td><td class='mono'>C-332</td><td><span class='tag'>Beauty</span></td><td>Mobile App</td><td>2026-11-08</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21000</td><td class='mono'>C-215</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Web</td><td>2026-07-25</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21025</td><td class='mono'>C-279</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Web</td><td>2026-06-10</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21031</td><td class='mono'>C-254</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-10-07</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-21032</td><td class='mono'>C-214</td><td><span class='tag'>Electronics</span></td><td>Mobile App</td><td>2026-09-24</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21035</td><td class='mono'>C-397</td><td><span class='tag'>Beauty</span></td><td>Marketplace</td><td>2026-09-25</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21059</td><td class='mono'>C-156</td><td><span class='tag'>Grocery</span></td><td>Mobile App</td><td>2026-06-29</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21065</td><td class='mono'>C-186</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-05-09</td><td class='num leak-amt'>₹149.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21068</td><td class='mono'>C-242</td><td><span class='tag'>Fashion</span></td><td>Web</td><td>2026-10-30</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21071</td><td class='mono'>C-178</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Marketplace</td><td>2026-11-11</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21086</td><td class='mono'>C-393</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-09-10</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21093</td><td class='mono'>C-419</td><td><span class='tag'>Grocery</span></td><td>Web</td><td>2026-11-26</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21105</td><td class='mono'>C-407</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-04-07</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21110</td><td class='mono'>C-430</td><td><span class='tag'>Grocery</span></td><td>Mobile App</td><td>2026-09-30</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-21114</td><td class='mono'>C-240</td><td><span class='tag'>Electronics</span></td><td>Web</td><td>2026-08-16</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21128</td><td class='mono'>C-309</td><td><span class='tag'>Fashion</span></td><td>Mobile App</td><td>2026-09-24</td><td class='num leak-amt'>₹149.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21134</td><td class='mono'>C-167</td><td><span class='tag'>Grocery</span></td><td>Mobile App</td><td>2026-09-25</td><td class='num leak-amt'>₹149.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-21135</td><td class='mono'>C-352</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Web</td><td>2026-08-18</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21155</td><td class='mono'>C-146</td><td><span class='tag'>Beauty</span></td><td>Web</td><td>2026-11-08</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21173</td><td class='mono'>C-330</td><td><span class='tag'>Grocery</span></td><td>Mobile App</td><td>2026-09-16</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21191</td><td class='mono'>C-205</td><td><span class='tag'>Home &amp; Kitchen</span></td><td>Mobile App</td><td>2026-09-08</td><td class='num leak-amt'>₹599.85</td></tr>
-<tr><td><span class="pill pill-warn">Churned</span></td><td class='mono'>EC-21194</td><td class='mono'>C-246</td><td><span class='tag'>Grocery</span></td><td>Mobile App</td><td>2026-09-23</td><td class='num leak-amt'>₹224.85</td></tr>
-<tr><td><span class="pill pill-ok">Active</span></td><td class='mono'>EC-21197</td><td class='mono'>C-105</td><td><span class='tag'>Grocery</span></td><td>Mobile App</td><td>2026-05-09</td><td class='num leak-amt'>₹224.85</td></tr>
-          </tbody>
+          <tbody id="queueBody"></tbody>
         </table>
       </div>
     </section>
   </main>
+
+  <script id="dashboard-data" type="application/json">{"orders_count": 165, "net_revenue": 1987752.4, "total_leak": 44975.25, "churned_count": 46, "churn_rate": 27.9, "top_category": "Grocery", "top_leak": 13043.7, "categories": [{"category": "Grocery", "leak": 13043.7, "revenue": 436047.75, "orders": 253, "pct": 100.0}, {"category": "Electronics", "leak": 10119.6, "revenue": 394511.1, "orders": 239, "pct": 77.6}, {"category": "Beauty", "leak": 7420.05, "revenue": 412429.0, "orders": 248, "pct": 56.9}, {"category": "Home & Kitchen", "leak": 7270.95, "revenue": 360044.8, "orders": 230, "pct": 55.7}, {"category": "Fashion", "leak": 7120.95, "revenue": 384719.75, "orders": 230, "pct": 54.6}], "orders": [{"state": "Active", "order": "EC-20003", "customer": "C-219", "category": "Grocery", "channel": "Marketplace", "date": "2026-10-07", "leak": 149.85, "days_idle": 55}, {"state": "Active", "order": "EC-20006", "customer": "C-294", "category": "Electronics", "channel": "Web", "date": "2026-09-24", "leak": 74.85, "days_idle": 15}, {"state": "Active", "order": "EC-20021", "customer": "C-420", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-11-08", "leak": 149.85, "days_idle": 23}, {"state": "Active", "order": "EC-20024", "customer": "C-143", "category": "Beauty", "channel": "Mobile App", "date": "2026-10-29", "leak": 224.85, "days_idle": -10}, {"state": "Active", "order": "EC-20027", "customer": "C-161", "category": "Fashion", "channel": "Mobile App", "date": "2026-05-09", "leak": 74.85, "days_idle": 3}, {"state": "Active", "order": "EC-20030", "customer": "C-242", "category": "Beauty", "channel": "Mobile App", "date": "2026-07-07", "leak": 599.85, "days_idle": 32}, {"state": "Active", "order": "EC-20031", "customer": "C-224", "category": "Beauty", "channel": "Web", "date": "2026-09-15", "leak": 224.85, "days_idle": 23}, {"state": "Active", "order": "EC-20036", "customer": "C-107", "category": "Electronics", "channel": "Mobile App", "date": "2026-08-18", "leak": 374.85, "days_idle": 39}, {"state": "Active", "order": "EC-20038", "customer": "C-235", "category": "Beauty", "channel": "Web", "date": "2026-11-07", "leak": 224.85, "days_idle": 24}, {"state": "Active", "order": "EC-20039", "customer": "C-179", "category": "Fashion", "channel": "Web", "date": "2026-11-16", "leak": 599.85, "days_idle": 15}, {"state": "Active", "order": "EC-20048", "customer": "C-253", "category": "Electronics", "channel": "Mobile App", "date": "2026-01-11", "leak": 74.85, "days_idle": 6}, {"state": "Active", "order": "EC-20050", "customer": "C-358", "category": "Beauty", "channel": "Web", "date": "2026-07-11", "leak": 224.85, "days_idle": 54}, {"state": "Active", "order": "EC-20072", "customer": "C-215", "category": "Fashion", "channel": "Mobile App", "date": "2026-11-19", "leak": 149.85, "days_idle": 9}, {"state": "Churned", "order": "EC-20073", "customer": "C-412", "category": "Electronics", "channel": "Web", "date": "2026-03-09", "leak": 224.85, "days_idle": 79}, {"state": "Active", "order": "EC-20078", "customer": "C-226", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-09-30", "leak": 224.85, "days_idle": -7}, {"state": "Active", "order": "EC-20081", "customer": "C-209", "category": "Electronics", "channel": "Web", "date": "2026-07-09", "leak": 599.85, "days_idle": 52}, {"state": "Churned", "order": "EC-20085", "customer": "C-323", "category": "Beauty", "channel": "Mobile App", "date": "2026-05-09", "leak": 224.85, "days_idle": 99}, {"state": "Churned", "order": "EC-20096", "customer": "C-450", "category": "Grocery", "channel": "Mobile App", "date": "2026-03-09", "leak": 599.85, "days_idle": 69}, {"state": "Active", "order": "EC-20108", "customer": "C-256", "category": "Home & Kitchen", "channel": "Mobile App", "date": "2026-08-18", "leak": 74.85, "days_idle": 23}, {"state": "Active", "order": "EC-20109", "customer": "C-194", "category": "Fashion", "channel": "Mobile App", "date": "2026-09-21", "leak": 224.85, "days_idle": 53}, {"state": "Active", "order": "EC-20114", "customer": "C-126", "category": "Home & Kitchen", "channel": "Web", "date": "2026-11-14", "leak": 374.85, "days_idle": -7}, {"state": "Active", "order": "EC-20132", "customer": "C-336", "category": "Beauty", "channel": "Mobile App", "date": "2026-12-08", "leak": 599.85, "days_idle": -7}, {"state": "Active", "order": "EC-20138", "customer": "C-174", "category": "Beauty", "channel": "Mobile App", "date": "2026-11-13", "leak": 224.85, "days_idle": -10}, {"state": "Churned", "order": "EC-20142", "customer": "C-392", "category": "Beauty", "channel": "Mobile App", "date": "2026-08-18", "leak": 224.85, "days_idle": 100}, {"state": "Active", "order": "EC-20144", "customer": "C-357", "category": "Grocery", "channel": "Web", "date": "2026-10-08", "leak": 74.85, "days_idle": -7}, {"state": "Churned", "order": "EC-20150", "customer": "C-128", "category": "Home & Kitchen", "channel": "Web", "date": "2026-09-09", "leak": 149.85, "days_idle": 83}, {"state": "Active", "order": "EC-20153", "customer": "C-336", "category": "Home & Kitchen", "channel": "Web", "date": "2026-07-30", "leak": 224.85, "days_idle": -7}, {"state": "Churned", "order": "EC-20156", "customer": "C-295", "category": "Grocery", "channel": "Web", "date": "2026-09-16", "leak": 74.85, "days_idle": 76}, {"state": "Active", "order": "EC-20162", "customer": "C-273", "category": "Electronics", "channel": "Web", "date": "2026-10-25", "leak": 149.85, "days_idle": 37}, {"state": "Churned", "order": "EC-20166", "customer": "C-431", "category": "Electronics", "channel": "Marketplace", "date": "2026-09-14", "leak": 224.85, "days_idle": 75}, {"state": "Active", "order": "EC-20180", "customer": "C-437", "category": "Grocery", "channel": "Web", "date": "2026-11-23", "leak": 74.85, "days_idle": 8}, {"state": "Churned", "order": "EC-20181", "customer": "C-305", "category": "Beauty", "channel": "Marketplace", "date": "2026-07-28", "leak": 224.85, "days_idle": 63}, {"state": "Active", "order": "EC-20183", "customer": "C-419", "category": "Grocery", "channel": "Marketplace", "date": "2026-08-25", "leak": 599.85, "days_idle": -6}, {"state": "Churned", "order": "EC-20187", "customer": "C-260", "category": "Beauty", "channel": "Web", "date": "2026-08-09", "leak": 224.85, "days_idle": 67}, {"state": "Active", "order": "EC-20191", "customer": "C-153", "category": "Grocery", "channel": "Marketplace", "date": "2026-10-22", "leak": 224.85, "days_idle": 40}, {"state": "Active", "order": "EC-20195", "customer": "C-389", "category": "Beauty", "channel": "Mobile App", "date": "2026-11-23", "leak": 74.85, "days_idle": 8}, {"state": "Churned", "order": "EC-20198", "customer": "C-416", "category": "Electronics", "channel": "Marketplace", "date": "2026-02-08", "leak": 224.85, "days_idle": 109}, {"state": "Churned", "order": "EC-20207", "customer": "C-285", "category": "Electronics", "channel": "Web", "date": "2026-09-29", "leak": 374.85, "days_idle": 62}, {"state": "Active", "order": "EC-20213", "customer": "C-421", "category": "Home & Kitchen", "channel": "Mobile App", "date": "2026-11-13", "leak": 374.85, "days_idle": 17}, {"state": "Active", "order": "EC-20216", "customer": "C-139", "category": "Electronics", "channel": "Marketplace", "date": "2026-04-08", "leak": 599.85, "days_idle": 11}, {"state": "Active", "order": "EC-20219", "customer": "C-358", "category": "Fashion", "channel": "Mobile App", "date": "2026-10-08", "leak": 374.85, "days_idle": 54}, {"state": "Active", "order": "EC-20240", "customer": "C-140", "category": "Electronics", "channel": "Web", "date": "2026-07-19", "leak": 224.85, "days_idle": 24}, {"state": "Churned", "order": "EC-20248", "customer": "C-379", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-04-08", "leak": 224.85, "days_idle": 124}, {"state": "Active", "order": "EC-20254", "customer": "C-354", "category": "Beauty", "channel": "Web", "date": "2026-09-11", "leak": 224.85, "days_idle": 8}, {"state": "Active", "order": "EC-20258", "customer": "C-414", "category": "Beauty", "channel": "Web", "date": "2026-11-11", "leak": 224.85, "days_idle": 18}, {"state": "Churned", "order": "EC-20264", "customer": "C-365", "category": "Beauty", "channel": "Marketplace", "date": "2026-09-24", "leak": 224.85, "days_idle": 68}, {"state": "Active", "order": "EC-20279", "customer": "C-141", "category": "Electronics", "channel": "Marketplace", "date": "2026-08-10", "leak": 599.85, "days_idle": 20}, {"state": "Active", "order": "EC-20297", "customer": "C-301", "category": "Grocery", "channel": "Marketplace", "date": "2026-05-09", "leak": 599.85, "days_idle": 1}, {"state": "Active", "order": "EC-20300", "customer": "C-435", "category": "Grocery", "channel": "Marketplace", "date": "2026-11-17", "leak": 599.85, "days_idle": -7}, {"state": "Active", "order": "EC-20303", "customer": "C-314", "category": "Fashion", "channel": "Web", "date": "2026-08-17", "leak": 599.85, "days_idle": 2}, {"state": "Active", "order": "EC-20312", "customer": "C-170", "category": "Electronics", "channel": "Marketplace", "date": "2026-09-29", "leak": 74.85, "days_idle": 18}, {"state": "Active", "order": "EC-20314", "customer": "C-151", "category": "Fashion", "channel": "Mobile App", "date": "2026-08-18", "leak": 224.85, "days_idle": -9}, {"state": "Churned", "order": "EC-20318", "customer": "C-252", "category": "Grocery", "channel": "Marketplace", "date": "2026-08-22", "leak": 374.85, "days_idle": 101}, {"state": "Active", "order": "EC-20321", "customer": "C-251", "category": "Grocery", "channel": "Marketplace", "date": "2026-10-17", "leak": 599.85, "days_idle": 45}, {"state": "Churned", "order": "EC-20333", "customer": "C-128", "category": "Beauty", "channel": "Mobile App", "date": "2026-07-17", "leak": 74.85, "days_idle": 83}, {"state": "Churned", "order": "EC-20348", "customer": "C-124", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-08-18", "leak": 224.85, "days_idle": 101}, {"state": "Churned", "order": "EC-20357", "customer": "C-373", "category": "Home & Kitchen", "channel": "Web", "date": "2026-08-30", "leak": 599.85, "days_idle": 93}, {"state": "Active", "order": "EC-20376", "customer": "C-191", "category": "Home & Kitchen", "channel": "Mobile App", "date": "2026-10-25", "leak": 224.85, "days_idle": 37}, {"state": "Active", "order": "EC-20381", "customer": "C-282", "category": "Grocery", "channel": "Web", "date": "2026-10-14", "leak": 224.85, "days_idle": 48}, {"state": "Churned", "order": "EC-20391", "customer": "C-347", "category": "Electronics", "channel": "Web", "date": "2026-09-28", "leak": 224.85, "days_idle": 64}, {"state": "Churned", "order": "EC-20398", "customer": "C-207", "category": "Beauty", "channel": "Web", "date": "2026-08-18", "leak": 224.85, "days_idle": 105}, {"state": "Active", "order": "EC-20399", "customer": "C-171", "category": "Home & Kitchen", "channel": "Mobile App", "date": "2026-10-22", "leak": 224.85, "days_idle": 21}, {"state": "Active", "order": "EC-20401", "customer": "C-359", "category": "Beauty", "channel": "Marketplace", "date": "2026-08-30", "leak": 224.85, "days_idle": 18}, {"state": "Active", "order": "EC-20405", "customer": "C-337", "category": "Grocery", "channel": "Marketplace", "date": "2026-03-09", "leak": 74.85, "days_idle": 11}, {"state": "Active", "order": "EC-20411", "customer": "C-181", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-04-08", "leak": 149.85, "days_idle": 35}, {"state": "Active", "order": "EC-20414", "customer": "C-205", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-06-07", "leak": 74.85, "days_idle": 23}, {"state": "Active", "order": "EC-20420", "customer": "C-405", "category": "Fashion", "channel": "Marketplace", "date": "2026-08-14", "leak": 149.85, "days_idle": -6}, {"state": "Active", "order": "EC-20423", "customer": "C-283", "category": "Electronics", "channel": "Web", "date": "2026-12-10", "leak": 374.85, "days_idle": -9}, {"state": "Active", "order": "EC-20424", "customer": "C-358", "category": "Beauty", "channel": "Web", "date": "2026-08-16", "leak": 224.85, "days_idle": 54}, {"state": "Churned", "order": "EC-20426", "customer": "C-240", "category": "Fashion", "channel": "Marketplace", "date": "2026-07-31", "leak": 599.85, "days_idle": 101}, {"state": "Active", "order": "EC-20456", "customer": "C-370", "category": "Electronics", "channel": "Web", "date": "2026-10-28", "leak": 374.85, "days_idle": -6}, {"state": "Active", "order": "EC-20459", "customer": "C-359", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-08-14", "leak": 224.85, "days_idle": 18}, {"state": "Active", "order": "EC-20477", "customer": "C-112", "category": "Fashion", "channel": "Marketplace", "date": "2026-08-16", "leak": 74.85, "days_idle": 24}, {"state": "Churned", "order": "EC-20480", "customer": "C-334", "category": "Electronics", "channel": "Marketplace", "date": "2026-07-24", "leak": 149.85, "days_idle": 130}, {"state": "Active", "order": "EC-20498", "customer": "C-314", "category": "Fashion", "channel": "Marketplace", "date": "2026-07-14", "leak": 74.85, "days_idle": 2}, {"state": "Active", "order": "EC-20522", "customer": "C-404", "category": "Grocery", "channel": "Web", "date": "2026-06-07", "leak": 149.85, "days_idle": 53}, {"state": "Active", "order": "EC-20528", "customer": "C-257", "category": "Beauty", "channel": "Web", "date": "2026-09-24", "leak": 74.85, "days_idle": 51}, {"state": "Churned", "order": "EC-20531", "customer": "C-388", "category": "Electronics", "channel": "Mobile App", "date": "2026-04-07", "leak": 224.85, "days_idle": 66}, {"state": "Active", "order": "EC-20537", "customer": "C-144", "category": "Beauty", "channel": "Marketplace", "date": "2026-08-17", "leak": 224.85, "days_idle": 24}, {"state": "Churned", "order": "EC-20540", "customer": "C-246", "category": "Grocery", "channel": "Web", "date": "2026-09-24", "leak": 374.85, "days_idle": 68}, {"state": "Active", "order": "EC-20546", "customer": "C-208", "category": "Beauty", "channel": "Marketplace", "date": "2026-11-08", "leak": 74.85, "days_idle": -8}, {"state": "Churned", "order": "EC-20553", "customer": "C-213", "category": "Fashion", "channel": "Marketplace", "date": "2026-09-23", "leak": 224.85, "days_idle": 69}, {"state": "Active", "order": "EC-20570", "customer": "C-311", "category": "Electronics", "channel": "Mobile App", "date": "2026-10-10", "leak": 224.85, "days_idle": 52}, {"state": "Active", "order": "EC-20579", "customer": "C-405", "category": "Grocery", "channel": "Web", "date": "2026-10-27", "leak": 224.85, "days_idle": -6}, {"state": "Active", "order": "EC-20597", "customer": "C-157", "category": "Fashion", "channel": "Marketplace", "date": "2026-10-21", "leak": 74.85, "days_idle": 7}, {"state": "Churned", "order": "EC-20602", "customer": "C-416", "category": "Electronics", "channel": "Web", "date": "2026-08-14", "leak": 224.85, "days_idle": 109}, {"state": "Active", "order": "EC-20603", "customer": "C-176", "category": "Grocery", "channel": "Marketplace", "date": "2026-07-07", "leak": 149.85, "days_idle": -8}, {"state": "Active", "order": "EC-20605", "customer": "C-242", "category": "Electronics", "channel": "Marketplace", "date": "2026-07-13", "leak": 224.85, "days_idle": 32}, {"state": "Churned", "order": "EC-20606", "customer": "C-306", "category": "Fashion", "channel": "Mobile App", "date": "2026-09-08", "leak": 599.85, "days_idle": 84}, {"state": "Active", "order": "EC-20611", "customer": "C-269", "category": "Grocery", "channel": "Marketplace", "date": "2026-08-29", "leak": 224.85, "days_idle": 13}, {"state": "Active", "order": "EC-20615", "customer": "C-301", "category": "Fashion", "channel": "Web", "date": "2026-05-09", "leak": 74.85, "days_idle": 1}, {"state": "Active", "order": "EC-20616", "customer": "C-123", "category": "Grocery", "channel": "Mobile App", "date": "2026-05-08", "leak": 224.85, "days_idle": 2}, {"state": "Active", "order": "EC-20627", "customer": "C-116", "category": "Home & Kitchen", "channel": "Web", "date": "2026-08-30", "leak": 224.85, "days_idle": -8}, {"state": "Active", "order": "EC-20630", "customer": "C-203", "category": "Grocery", "channel": "Web", "date": "2026-08-28", "leak": 599.85, "days_idle": 9}, {"state": "Active", "order": "EC-20639", "customer": "C-269", "category": "Home & Kitchen", "channel": "Web", "date": "2026-07-18", "leak": 374.85, "days_idle": 13}, {"state": "Active", "order": "EC-20663", "customer": "C-345", "category": "Beauty", "channel": "Web", "date": "2026-09-13", "leak": 374.85, "days_idle": 53}, {"state": "Active", "order": "EC-20681", "customer": "C-122", "category": "Fashion", "channel": "Marketplace", "date": "2026-10-27", "leak": 224.85, "days_idle": 35}, {"state": "Active", "order": "EC-20684", "customer": "C-329", "category": "Grocery", "channel": "Web", "date": "2026-10-18", "leak": 149.85, "days_idle": -8}, {"state": "Active", "order": "EC-20687", "customer": "C-167", "category": "Electronics", "channel": "Mobile App", "date": "2026-07-20", "leak": 599.85, "days_idle": -8}, {"state": "Churned", "order": "EC-20690", "customer": "C-100", "category": "Beauty", "channel": "Marketplace", "date": "2026-09-22", "leak": 224.85, "days_idle": 70}, {"state": "Active", "order": "EC-20696", "customer": "C-233", "category": "Grocery", "channel": "Web", "date": "2026-09-21", "leak": 224.85, "days_idle": 16}, {"state": "Active", "order": "EC-20703", "customer": "C-140", "category": "Grocery", "channel": "Mobile App", "date": "2026-11-07", "leak": 224.85, "days_idle": 24}, {"state": "Active", "order": "EC-20705", "customer": "C-203", "category": "Grocery", "channel": "Web", "date": "2026-11-22", "leak": 599.85, "days_idle": 9}, {"state": "Active", "order": "EC-20711", "customer": "C-154", "category": "Grocery", "channel": "Mobile App", "date": "2026-04-09", "leak": 74.85, "days_idle": 40}, {"state": "Active", "order": "EC-20714", "customer": "C-134", "category": "Beauty", "channel": "Marketplace", "date": "2026-03-10", "leak": 224.85, "days_idle": -7}, {"state": "Active", "order": "EC-20723", "customer": "C-277", "category": "Beauty", "channel": "Marketplace", "date": "2026-05-08", "leak": 74.85, "days_idle": 43}, {"state": "Active", "order": "EC-20729", "customer": "C-394", "category": "Fashion", "channel": "Mobile App", "date": "2026-01-10", "leak": 599.85, "days_idle": -10}, {"state": "Churned", "order": "EC-20735", "customer": "C-162", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-06-07", "leak": 599.85, "days_idle": 72}, {"state": "Churned", "order": "EC-20740", "customer": "C-409", "category": "Beauty", "channel": "Web", "date": "2026-08-30", "leak": 224.85, "days_idle": 93}, {"state": "Churned", "order": "EC-20744", "customer": "C-368", "category": "Electronics", "channel": "Mobile App", "date": "2026-09-17", "leak": 224.85, "days_idle": 75}, {"state": "Churned", "order": "EC-20753", "customer": "C-103", "category": "Grocery", "channel": "Web", "date": "2026-08-17", "leak": 599.85, "days_idle": 73}, {"state": "Active", "order": "EC-20762", "customer": "C-174", "category": "Electronics", "channel": "Web", "date": "2026-12-11", "leak": 599.85, "days_idle": -10}, {"state": "Churned", "order": "EC-20768", "customer": "C-266", "category": "Electronics", "channel": "Mobile App", "date": "2026-04-07", "leak": 74.85, "days_idle": 78}, {"state": "Active", "order": "EC-20771", "customer": "C-374", "category": "Electronics", "channel": "Mobile App", "date": "2026-02-10", "leak": 224.85, "days_idle": -6}, {"state": "Active", "order": "EC-20772", "customer": "C-430", "category": "Home & Kitchen", "channel": "Web", "date": "2026-11-25", "leak": 224.85, "days_idle": 6}, {"state": "Active", "order": "EC-20773", "customer": "C-283", "category": "Fashion", "channel": "Web", "date": "2026-07-29", "leak": 224.85, "days_idle": -9}, {"state": "Active", "order": "EC-20779", "customer": "C-437", "category": "Grocery", "channel": "Web", "date": "2026-07-19", "leak": 224.85, "days_idle": 8}, {"state": "Active", "order": "EC-20789", "customer": "C-385", "category": "Grocery", "channel": "Web", "date": "2026-06-07", "leak": 224.85, "days_idle": 4}, {"state": "Active", "order": "EC-20804", "customer": "C-178", "category": "Electronics", "channel": "Marketplace", "date": "2026-08-08", "leak": 599.85, "days_idle": 20}, {"state": "Active", "order": "EC-20816", "customer": "C-232", "category": "Grocery", "channel": "Web", "date": "2026-10-08", "leak": 599.85, "days_idle": 54}, {"state": "Churned", "order": "EC-20819", "customer": "C-439", "category": "Home & Kitchen", "channel": "Mobile App", "date": "2026-09-17", "leak": 224.85, "days_idle": 75}, {"state": "Active", "order": "EC-20828", "customer": "C-205", "category": "Fashion", "channel": "Marketplace", "date": "2026-10-26", "leak": 224.85, "days_idle": 23}, {"state": "Churned", "order": "EC-20834", "customer": "C-168", "category": "Grocery", "channel": "Marketplace", "date": "2026-04-09", "leak": 374.85, "days_idle": 79}, {"state": "Churned", "order": "EC-20840", "customer": "C-365", "category": "Grocery", "channel": "Web", "date": "2026-07-11", "leak": 374.85, "days_idle": 68}, {"state": "Churned", "order": "EC-20846", "customer": "C-432", "category": "Fashion", "channel": "Marketplace", "date": "2026-09-13", "leak": 224.85, "days_idle": 79}, {"state": "Active", "order": "EC-20852", "customer": "C-102", "category": "Grocery", "channel": "Web", "date": "2026-06-10", "leak": 599.85, "days_idle": 11}, {"state": "Active", "order": "EC-20863", "customer": "C-166", "category": "Grocery", "channel": "Marketplace", "date": "2026-07-20", "leak": 224.85, "days_idle": -8}, {"state": "Churned", "order": "EC-20873", "customer": "C-133", "category": "Fashion", "channel": "Web", "date": "2026-05-09", "leak": 374.85, "days_idle": 135}, {"state": "Active", "order": "EC-20891", "customer": "C-147", "category": "Beauty", "channel": "Mobile App", "date": "2026-12-09", "leak": 224.85, "days_idle": -8}, {"state": "Churned", "order": "EC-20898", "customer": "C-346", "category": "Beauty", "channel": "Mobile App", "date": "2026-08-10", "leak": 224.85, "days_idle": 113}, {"state": "Active", "order": "EC-20912", "customer": "C-169", "category": "Electronics", "channel": "Mobile App", "date": "2026-06-08", "leak": 224.85, "days_idle": 53}, {"state": "Churned", "order": "EC-20918", "customer": "C-412", "category": "Electronics", "channel": "Mobile App", "date": "2026-02-07", "leak": 224.85, "days_idle": 79}, {"state": "Active", "order": "EC-20925", "customer": "C-107", "category": "Electronics", "channel": "Marketplace", "date": "2026-10-23", "leak": 224.85, "days_idle": 39}, {"state": "Active", "order": "EC-20927", "customer": "C-116", "category": "Home & Kitchen", "channel": "Mobile App", "date": "2026-07-26", "leak": 374.85, "days_idle": -8}, {"state": "Churned", "order": "EC-20930", "customer": "C-343", "category": "Home & Kitchen", "channel": "Web", "date": "2026-08-25", "leak": 224.85, "days_idle": 98}, {"state": "Active", "order": "EC-20942", "customer": "C-231", "category": "Fashion", "channel": "Mobile App", "date": "2026-11-15", "leak": 374.85, "days_idle": 16}, {"state": "Active", "order": "EC-20944", "customer": "C-351", "category": "Fashion", "channel": "Marketplace", "date": "2026-10-16", "leak": 224.85, "days_idle": -7}, {"state": "Active", "order": "EC-20947", "customer": "C-328", "category": "Electronics", "channel": "Web", "date": "2026-09-23", "leak": 224.85, "days_idle": -6}, {"state": "Churned", "order": "EC-20948", "customer": "C-236", "category": "Fashion", "channel": "Marketplace", "date": "2026-07-16", "leak": 74.85, "days_idle": 69}, {"state": "Churned", "order": "EC-20960", "customer": "C-432", "category": "Fashion", "channel": "Mobile App", "date": "2026-08-19", "leak": 74.85, "days_idle": 79}, {"state": "Active", "order": "EC-20969", "customer": "C-189", "category": "Grocery", "channel": "Marketplace", "date": "2026-10-15", "leak": 224.85, "days_idle": 47}, {"state": "Active", "order": "EC-20990", "customer": "C-331", "category": "Beauty", "channel": "Mobile App", "date": "2026-11-07", "leak": 74.85, "days_idle": 9}, {"state": "Active", "order": "EC-20993", "customer": "C-332", "category": "Beauty", "channel": "Mobile App", "date": "2026-11-08", "leak": 224.85, "days_idle": 23}, {"state": "Active", "order": "EC-21000", "customer": "C-215", "category": "Home & Kitchen", "channel": "Web", "date": "2026-07-25", "leak": 224.85, "days_idle": 9}, {"state": "Active", "order": "EC-21025", "customer": "C-279", "category": "Home & Kitchen", "channel": "Web", "date": "2026-06-10", "leak": 224.85, "days_idle": 8}, {"state": "Active", "order": "EC-21031", "customer": "C-254", "category": "Grocery", "channel": "Web", "date": "2026-10-07", "leak": 224.85, "days_idle": 55}, {"state": "Churned", "order": "EC-21032", "customer": "C-214", "category": "Electronics", "channel": "Mobile App", "date": "2026-09-24", "leak": 224.85, "days_idle": 68}, {"state": "Active", "order": "EC-21035", "customer": "C-397", "category": "Beauty", "channel": "Marketplace", "date": "2026-09-25", "leak": 224.85, "days_idle": 10}, {"state": "Active", "order": "EC-21059", "customer": "C-156", "category": "Grocery", "channel": "Mobile App", "date": "2026-06-29", "leak": 224.85, "days_idle": 22}, {"state": "Active", "order": "EC-21065", "customer": "C-186", "category": "Electronics", "channel": "Web", "date": "2026-05-09", "leak": 149.85, "days_idle": 48}, {"state": "Active", "order": "EC-21068", "customer": "C-242", "category": "Fashion", "channel": "Web", "date": "2026-10-30", "leak": 224.85, "days_idle": 32}, {"state": "Active", "order": "EC-21071", "customer": "C-178", "category": "Home & Kitchen", "channel": "Marketplace", "date": "2026-11-11", "leak": 224.85, "days_idle": 20}, {"state": "Active", "order": "EC-21086", "customer": "C-393", "category": "Electronics", "channel": "Web", "date": "2026-09-10", "leak": 224.85, "days_idle": 12}, {"state": "Active", "order": "EC-21093", "customer": "C-419", "category": "Grocery", "channel": "Web", "date": "2026-11-26", "leak": 224.85, "days_idle": -6}, {"state": "Active", "order": "EC-21105", "customer": "C-407", "category": "Electronics", "channel": "Web", "date": "2026-04-07", "leak": 224.85, "days_idle": 36}, {"state": "Active", "order": "EC-21110", "customer": "C-430", "category": "Grocery", "channel": "Mobile App", "date": "2026-09-30", "leak": 224.85, "days_idle": 6}, {"state": "Churned", "order": "EC-21114", "customer": "C-240", "category": "Electronics", "channel": "Web", "date": "2026-08-16", "leak": 224.85, "days_idle": 101}, {"state": "Active", "order": "EC-21128", "customer": "C-309", "category": "Fashion", "channel": "Mobile App", "date": "2026-09-24", "leak": 149.85, "days_idle": 8}, {"state": "Active", "order": "EC-21134", "customer": "C-167", "category": "Grocery", "channel": "Mobile App", "date": "2026-09-25", "leak": 149.85, "days_idle": -8}, {"state": "Churned", "order": "EC-21135", "customer": "C-352", "category": "Home & Kitchen", "channel": "Web", "date": "2026-08-18", "leak": 224.85, "days_idle": 100}, {"state": "Active", "order": "EC-21155", "customer": "C-146", "category": "Beauty", "channel": "Web", "date": "2026-11-08", "leak": 224.85, "days_idle": 13}, {"state": "Active", "order": "EC-21173", "customer": "C-330", "category": "Grocery", "channel": "Mobile App", "date": "2026-09-16", "leak": 599.85, "days_idle": 2}, {"state": "Active", "order": "EC-21191", "customer": "C-205", "category": "Home & Kitchen", "channel": "Mobile App", "date": "2026-09-08", "leak": 599.85, "days_idle": 23}, {"state": "Churned", "order": "EC-21194", "customer": "C-246", "category": "Grocery", "channel": "Mobile App", "date": "2026-09-23", "leak": 224.85, "days_idle": 68}, {"state": "Active", "order": "EC-21197", "customer": "C-105", "category": "Grocery", "channel": "Mobile App", "date": "2026-05-09", "leak": 224.85, "days_idle": 32}]}</script>
+  <script>
+    const DATA = JSON.parse(document.getElementById("dashboard-data").textContent);
+    const palette = ["#4f46e5", "#0ea5e9", "#f59e0b", "#10b981", "#ec4899", "#8b5cf6"];
+    const state = { q: "", category: "", customerState: "", sort: "leak-desc" };
+
+    const searchInput = document.getElementById("searchInput");
+    const categoryFilter = document.getElementById("categoryFilter");
+    const stateFilter = document.getElementById("stateFilter");
+    const sortSelect = document.getElementById("sortSelect");
+    const queueBody = document.getElementById("queueBody");
+    const catBars = document.getElementById("catBars");
+
+    DATA.categories.forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.category;
+      opt.textContent = c.category;
+      categoryFilter.appendChild(opt);
+    });
+
+    const fmtINR = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function renderCategories() {
+      catBars.innerHTML = "";
+      DATA.categories.forEach((c, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "bar-btn" + (state.category === c.category ? " active" : "");
+        btn.innerHTML = `
+          <div class="bar-meta"><span>${c.category}</span><strong>${fmtINR(c.leak)}</strong></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${c.pct}%;background:${palette[i % palette.length]};"></div></div>
+        `;
+        btn.addEventListener("click", () => {
+          state.category = state.category === c.category ? "" : c.category;
+          categoryFilter.value = state.category;
+          render();
+        });
+        catBars.appendChild(btn);
+      });
+    }
+
+    function filteredRows() {
+      const q = state.q.trim().toLowerCase();
+      let rows = DATA.orders.filter((r) => {
+        if (state.category && r.category !== state.category) return false;
+        if (state.customerState && r.state !== state.customerState) return false;
+        if (q && ![r.order, r.customer, r.channel, r.category].some((v) => v.toLowerCase().includes(q))) return false;
+        return true;
+      });
+      const sorters = {
+        "leak-desc": (a, b) => b.leak - a.leak,
+        "leak-asc": (a, b) => a.leak - b.leak,
+        "date-desc": (a, b) => b.date.localeCompare(a.date),
+        "date-asc": (a, b) => a.date.localeCompare(b.date),
+        "state-desc": (a, b) => b.state.localeCompare(a.state) || (b.leak - a.leak),
+      };
+      return rows.sort(sorters[state.sort] || sorters["leak-desc"]);
+    }
+
+    function render() {
+      renderCategories();
+      const rows = filteredRows();
+      const leakSum = rows.reduce((s, r) => s + r.leak, 0);
+      const churned = rows.filter((r) => r.state === "Churned").length;
+      const rate = rows.length ? ((churned / rows.length) * 100).toFixed(1) : "0.0";
+
+      document.getElementById("kpiOrders").textContent = rows.length;
+      document.getElementById("kpiOrdersMeta").textContent = `of ${DATA.orders_count} total leakage records`;
+      document.getElementById("kpiLeak").textContent = fmtINR(leakSum);
+      document.getElementById("kpiChurn").textContent = `${churned} / ${rows.length}`;
+      document.getElementById("kpiChurnMeta").textContent = `${rate}% churned in view`;
+      document.getElementById("queueCount").textContent = `${rows.length} rows`;
+
+      queueBody.innerHTML = rows.map((r) => {
+        const pill = r.state === "Churned"
+          ? '<span class="pill pill-warn">Churned</span>'
+          : '<span class="pill pill-ok">Active</span>';
+        return `<tr>
+          <td>${pill}</td>
+          <td class="mono">${r.order}</td>
+          <td class="mono">${r.customer}</td>
+          <td><span class="tag">${r.category}</span></td>
+          <td>${r.channel}</td>
+          <td>${r.date}</td>
+          <td class="num leak-amt">${fmtINR(r.leak)}</td>
+        </tr>`;
+      }).join("") || '<tr><td colspan="7" style="text-align:center;padding:24px;">No matching rows.</td></tr>';
+    }
+
+    searchInput.addEventListener("input", (e) => { state.q = e.target.value; render(); });
+    categoryFilter.addEventListener("change", (e) => { state.category = e.target.value; render(); });
+    stateFilter.addEventListener("change", (e) => { state.customerState = e.target.value; render(); });
+    sortSelect.addEventListener("change", (e) => { state.sort = e.target.value; render(); });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      state.q = ""; state.category = ""; state.customerState = ""; state.sort = "leak-desc";
+      searchInput.value = ""; categoryFilter.value = ""; stateFilter.value = ""; sortSelect.value = "leak-desc";
+      render();
+    });
+
+    document.getElementById("modeExec").addEventListener("click", () => {
+      document.body.classList.remove("ops");
+      document.getElementById("modeExec").classList.add("active");
+      document.getElementById("modeOps").classList.remove("active");
+    });
+    document.getElementById("modeOps").addEventListener("click", () => {
+      document.body.classList.add("ops");
+      document.getElementById("modeOps").classList.add("active");
+      document.getElementById("modeExec").classList.remove("active");
+    });
+    document.getElementById("toggleTheme").addEventListener("click", (e) => {
+      document.body.classList.toggle("dark");
+      e.target.textContent = document.body.classList.contains("dark") ? "Light Mode" : "Dark Mode";
+    });
+    document.getElementById("exportCsv").addEventListener("click", () => {
+      const rows = filteredRows();
+      const header = ["state,order_id,customer_id,category,channel,order_date,est_leak"];
+      const lines = rows.map((r) => [r.state, r.order, r.customer, r.category, r.channel, r.date, r.leak].join(","));
+      const blob = new Blob([header.concat(lines).join("
+")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "filtered_leakage_queue.csv";
+      a.click();
+    });
+
+    render();
+  </script>
 </body>
 </html>
