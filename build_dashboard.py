@@ -5,50 +5,78 @@ from pathlib import Path
 
 base = Path("data/exports")
 
-with (base / "category_summary.csv").open(newline="", encoding="utf-8-sig") as f:
-    cat_rows = list(csv.DictReader(f))
-net_revenue = sum(float(r["net_revenue"] or 0) for r in cat_rows)
+def load_csv(path: Path, required_cols: set[str]) -> list[dict[str, str]]:
+    if not path.exists():
+        raise FileNotFoundError(f"Missing required CSV: {path}")
+    with path.open(newline="", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        headers = set(reader.fieldnames or [])
+        missing = required_cols - headers
+        if missing:
+            raise ValueError(f"{path} is missing columns: {sorted(missing)}")
+        return list(reader)
 
-with (base / "customer_churn.csv").open(newline="", encoding="utf-8-sig") as f:
-    churn_map = {r["customer_id"].strip(): r for r in csv.DictReader(f)}
-
-with (base / "revenue_leakage.csv").open(newline="", encoding="utf-8-sig") as f:
-    leak_rows = list(csv.DictReader(f))
-
-total_leak = sum(float(r["unlogged_refund_leak"] or 0) for r in leak_rows)
-churned_in_queue = sum(
-    1 for r in leak_rows
-    if churn_map.get(r["customer_id"].strip(), {}).get("churn_status") == "Churned"
+cat_rows = load_csv(
+    base / "category_summary.csv",
+    {"category", "net_revenue", "estimated_leak", "total_orders"},
+)
+churn_rows = load_csv(
+    base / "customer_churn.csv",
+    {"customer_id", "churn_status"},
+)
+leak_rows = load_csv(
+    base / "revenue_leakage.csv",
+    {"order_id", "customer_id", "category", "channel", "order_date", "unlogged_refund_leak"},
 )
 
-sorted_cats = sorted(cat_rows, key=lambda x: float(x["estimated_leak"] or 0), reverse=True)
-max_cat_leak = max((float(r["estimated_leak"] or 0) for r in sorted_cats), default=1.0) or 1.0
+net_revenue = sum(float(r.get("net_revenue") or 0) for r in cat_rows)
+churn_map = {
+    (r.get("customer_id") or "").strip(): r
+    for r in churn_rows
+    if (r.get("customer_id") or "").strip()
+}
+
+total_leak = sum(float(r.get("unlogged_refund_leak") or 0) for r in leak_rows)
+churned_in_queue = sum(
+    1
+    for r in leak_rows
+    if (churn_map.get((r.get("customer_id") or "").strip(), {}).get("churn_status") or "").strip() == "Churned"
+)
+
+sorted_cats = sorted(cat_rows, key=lambda x: float(x.get("estimated_leak") or 0), reverse=True)
+max_cat_leak = max((float(r.get("estimated_leak") or 0) for r in sorted_cats), default=1.0) or 1.0
 
 categories_payload = [
     {
-        "category": r["category"].strip(),
-        "leak": float(r["estimated_leak"] or 0),
-        "revenue": float(r["net_revenue"] or 0),
-        "orders": int(float(r["total_orders"] or 0)),
-        "pct": round(max(4.0, (float(r["estimated_leak"] or 0) / max_cat_leak) * 100.0), 1),
+        "category": (r.get("category") or "Other").strip() or "Other",
+        "leak": round(float(r.get("estimated_leak") or 0), 2),
+        "revenue": round(float(r.get("net_revenue") or 0), 2),
+        "orders": int(float(r.get("total_orders") or 0)),
+        "pct": round(max(4.0, (float(r.get("estimated_leak") or 0) / max_cat_leak) * 100.0), 1),
     }
     for r in sorted_cats
 ]
 
 orders_payload = []
 for r in leak_rows:
-    cust_id = r["customer_id"].strip()
+    cust_id = (r.get("customer_id") or "").strip()
     churn_info = churn_map.get(cust_id, {})
-    is_churned = churn_info.get("churn_status") == "Churned"
+    is_churned = (churn_info.get("churn_status") or "").strip() == "Churned"
+    raw_idle = churn_info.get("days_since_last_order")
+    try:
+        days_idle = max(0, int(float(raw_idle))) if raw_idle not in (None, "") else 0
+    except ValueError:
+        days_idle = 0
+
     orders_payload.append({
         "state": "Churned" if is_churned else "Active",
-        "order": r["order_id"].strip(),
+        "order": (r.get("order_id") or "").strip(),
         "customer": cust_id,
-        "category": r["category"].strip() or "Other",
-        "channel": r["channel"].strip(),
-        "date": r["order_date"].strip(),
-        "leak": round(float(r["unlogged_refund_leak"] or 0), 2),
-        "days_idle": int(float(churn_info.get("days_since_last_order") or 0)),
+        "category": (r.get("category") or "Other").strip() or "Other",
+        "channel": (r.get("channel") or "").strip(),
+        "date": (r.get("order_date") or "").strip(),
+        "leak": round(float(r.get("unlogged_refund_leak") or 0), 2),
+        "days_idle": days_idle,
     })
 
 churn_rate = (churned_in_queue / len(leak_rows) * 100.0) if leak_rows else 0.0
@@ -129,7 +157,11 @@ doc = f"""<!doctype html>
     }}
     .btn:hover {{ border-color: var(--indigo); transform: translateY(-1px); }}
     .btn.active {{ background: var(--indigo); color: #fff; border-color: var(--indigo); }}
-
+    .alert-banner {{
+      display: none; margin-bottom: 18px; padding: 12px 16px; border-radius: 12px;
+      border: 1px solid rgba(225, 29, 72, 0.35); background: rgba(225, 29, 72, 0.1);
+      color: var(--rose); font-size: 13.5px; font-weight: 600;
+    }}
     .kpis {{
       display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 16px; margin-bottom: 20px;
@@ -149,17 +181,14 @@ doc = f"""<!doctype html>
     .label {{ font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }}
     .value {{ margin-top: 8px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }}
     .meta {{ margin-top: 6px; font-size: 13px; color: var(--muted); }}
-
     .grid-2 {{ display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; margin-bottom: 20px; }}
     @media (max-width: 900px) {{ .grid-2 {{ grid-template-columns: 1fr; }} }}
-
     .panel {{
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 18px; padding: 22px; box-shadow: var(--shadow); margin-bottom: 20px;
     }}
     .panel-head {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }}
     h2 {{ margin: 0; font-size: 18px; letter-spacing: -0.01em; }}
-
     .bar-btn {{
       width: 100%; text-align: left; background: transparent; border: 1px solid transparent;
       border-radius: 12px; padding: 8px 10px; cursor: pointer; color: var(--ink); margin-bottom: 6px;
@@ -168,14 +197,12 @@ doc = f"""<!doctype html>
     .bar-meta {{ display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }}
     .bar-track {{ height: 10px; background: rgba(148, 163, 184, 0.2); border-radius: 999px; overflow: hidden; }}
     .bar-fill {{ height: 100%; border-radius: 999px; }}
-
     .callout {{
       background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
       padding: 14px 16px; margin-bottom: 12px;
     }}
     .callout strong {{ display: block; font-size: 14px; margin-bottom: 4px; }}
     .callout span {{ font-size: 13px; color: var(--muted); }}
-
     .controls {{
       display: grid; grid-template-columns: 1.5fr repeat(3, minmax(140px, 1fr)) auto;
       gap: 10px; margin-bottom: 14px;
@@ -220,6 +247,8 @@ doc = f"""<!doctype html>
       </div>
     </header>
 
+    <div class="alert-banner" id="errorBanner" role="alert"></div>
+
     <section class="kpis">
       <div class="card">
         <div class="label">Visible Orders</div>
@@ -228,7 +257,7 @@ doc = f"""<!doctype html>
       </div>
       <div class="card rev">
         <div class="label">Net Revenue</div>
-        <div class="value">₹{net_revenue:,.0f}</div>
+        <div class="value" id="kpiRevenue">₹{net_revenue:,.0f}</div>
         <div class="meta">Across all product categories</div>
       </div>
       <div class="card leak">
@@ -314,130 +343,160 @@ doc = f"""<!doctype html>
 
   <script id="dashboard-data" type="application/json">{data_json}</script>
   <script>
-    const DATA = JSON.parse(document.getElementById("dashboard-data").textContent);
-    const palette = ["#4f46e5", "#0ea5e9", "#f59e0b", "#10b981", "#ec4899", "#8b5cf6"];
-    const state = {{ q: "", category: "", customerState: "", sort: "leak-desc" }};
+    const escapeHtml = (v) => String(v ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
 
-    const searchInput = document.getElementById("searchInput");
-    const categoryFilter = document.getElementById("categoryFilter");
-    const stateFilter = document.getElementById("stateFilter");
-    const sortSelect = document.getElementById("sortSelect");
-    const queueBody = document.getElementById("queueBody");
-    const catBars = document.getElementById("catBars");
+    const csvCell = (v) => `"${{String(v ?? "").replace(/"/g, '""')}}"`;
 
-    DATA.categories.forEach((c) => {{
-      const opt = document.createElement("option");
-      opt.value = c.category;
-      opt.textContent = c.category;
-      categoryFilter.appendChild(opt);
-    }});
+    const showBanner = (msg) => {{
+      const el = document.getElementById("errorBanner");
+      if (!el) return;
+      el.textContent = msg;
+      el.style.display = "block";
+    }};
 
-    const fmtINR = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", {{ minimumFractionDigits: 2, maximumFractionDigits: 2 }});
+    let DATA = null;
+    try {{
+      DATA = JSON.parse(document.getElementById("dashboard-data").textContent);
+    }} catch (err) {{
+      showBanner("Embedded dashboard JSON failed to parse: " + err.message);
+    }}
 
-    function renderCategories() {{
-      catBars.innerHTML = "";
-      DATA.categories.forEach((c, i) => {{
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "bar-btn" + (state.category === c.category ? " active" : "");
-        btn.innerHTML = `
-          <div class="bar-meta"><span>${{c.category}}</span><strong>${{fmtINR(c.leak)}}</strong></div>
-          <div class="bar-track"><div class="bar-fill" style="width:${{c.pct}}%;background:${{palette[i % palette.length]}};"></div></div>
-        `;
-        btn.addEventListener("click", () => {{
-          state.category = state.category === c.category ? "" : c.category;
-          categoryFilter.value = state.category;
-          render();
+    if (DATA) {{
+      const palette = ["#4f46e5", "#0ea5e9", "#f59e0b", "#10b981", "#ec4899", "#8b5cf6"];
+      const state = {{ q: "", category: "", customerState: "", sort: "leak-desc" }};
+
+      const searchInput = document.getElementById("searchInput");
+      const categoryFilter = document.getElementById("categoryFilter");
+      const stateFilter = document.getElementById("stateFilter");
+      const sortSelect = document.getElementById("sortSelect");
+      const queueBody = document.getElementById("queueBody");
+      const catBars = document.getElementById("catBars");
+
+      DATA.categories.forEach((c) => {{
+        const opt = document.createElement("option");
+        opt.value = c.category;
+        opt.textContent = c.category;
+        categoryFilter.appendChild(opt);
+      }});
+
+      const fmtINR = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", {{ minimumFractionDigits: 2, maximumFractionDigits: 2 }});
+
+      function renderCategories() {{
+        catBars.innerHTML = "";
+        DATA.categories.forEach((c, i) => {{
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "bar-btn" + (state.category === c.category ? " active" : "");
+          const color = palette[i % palette.length];
+          const pct = Number(c.pct) || 0;
+          btn.innerHTML = `
+            <div class="bar-meta"><span>${{escapeHtml(c.category)}}</span><strong>${{fmtINR(c.leak)}}</strong></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${{pct}}%;background:${{color}};"></div></div>
+          `;
+          btn.addEventListener("click", () => {{
+            state.category = state.category === c.category ? "" : c.category;
+            categoryFilter.value = state.category;
+            render();
+          }});
+          catBars.appendChild(btn);
         }});
-        catBars.appendChild(btn);
+      }}
+
+      function filteredRows() {{
+        const q = state.q.trim().toLowerCase();
+        const rows = DATA.orders.filter((r) => {{
+          if (state.category && r.category !== state.category) return false;
+          if (state.customerState && r.state !== state.customerState) return false;
+          if (q && ![r.order, r.customer, r.channel, r.category].some((v) => String(v || "").toLowerCase().includes(q))) return false;
+          return true;
+        }});
+        const sorters = {{
+          "leak-desc": (a, b) => b.leak - a.leak,
+          "leak-asc": (a, b) => a.leak - b.leak,
+          "date-desc": (a, b) => String(b.date).localeCompare(String(a.date)),
+          "date-asc": (a, b) => String(a.date).localeCompare(String(b.date)),
+          "state-desc": (a, b) => String(b.state).localeCompare(String(a.state)) || (b.leak - a.leak),
+        }};
+        return [...rows].sort(sorters[state.sort] || sorters["leak-desc"]);
+      }}
+
+      function render() {{
+        renderCategories();
+        const rows = filteredRows();
+        const leakSum = rows.reduce((s, r) => s + Number(r.leak || 0), 0);
+        const churned = rows.filter((r) => r.state === "Churned").length;
+        const rate = rows.length ? ((churned / rows.length) * 100).toFixed(1) : "0.0";
+
+        document.getElementById("kpiOrders").textContent = String(rows.length);
+        document.getElementById("kpiOrdersMeta").textContent = `of ${{DATA.orders_count}} total leakage records`;
+        document.getElementById("kpiLeak").textContent = fmtINR(leakSum);
+        document.getElementById("kpiChurn").textContent = `${{churned}} / ${{rows.length}}`;
+        document.getElementById("kpiChurnMeta").textContent = `${{rate}}% churned in view`;
+        document.getElementById("queueCount").textContent = `${{rows.length}} rows`;
+
+        queueBody.innerHTML = rows.map((r) => {{
+          const pill = r.state === "Churned"
+            ? '<span class="pill pill-warn">Churned</span>'
+            : '<span class="pill pill-ok">Active</span>';
+          return `<tr>
+            <td>${{pill}}</td>
+            <td class="mono">${{escapeHtml(r.order)}}</td>
+            <td class="mono">${{escapeHtml(r.customer)}}</td>
+            <td><span class="tag">${{escapeHtml(r.category)}}</span></td>
+            <td>${{escapeHtml(r.channel)}}</td>
+            <td>${{escapeHtml(r.date)}}</td>
+            <td class="num leak-amt">${{fmtINR(r.leak)}}</td>
+          </tr>`;
+        }}).join("") || '<tr><td colspan="7" style="text-align:center;padding:24px;">No matching rows.</td></tr>';
+      }}
+
+      searchInput.addEventListener("input", (e) => {{ state.q = e.target.value; render(); }});
+      categoryFilter.addEventListener("change", (e) => {{ state.category = e.target.value; render(); }});
+      stateFilter.addEventListener("change", (e) => {{ state.customerState = e.target.value; render(); }});
+      sortSelect.addEventListener("change", (e) => {{ state.sort = e.target.value; render(); }});
+
+      document.getElementById("resetBtn").addEventListener("click", () => {{
+        state.q = ""; state.category = ""; state.customerState = ""; state.sort = "leak-desc";
+        searchInput.value = ""; categoryFilter.value = ""; stateFilter.value = ""; sortSelect.value = "leak-desc";
+        render();
       }});
-    }}
 
-    function filteredRows() {{
-      const q = state.q.trim().toLowerCase();
-      let rows = DATA.orders.filter((r) => {{
-        if (state.category && r.category !== state.category) return false;
-        if (state.customerState && r.state !== state.customerState) return false;
-        if (q && ![r.order, r.customer, r.channel, r.category].some((v) => v.toLowerCase().includes(q))) return false;
-        return true;
+      document.getElementById("modeExec").addEventListener("click", () => {{
+        document.body.classList.remove("ops");
+        document.getElementById("modeExec").classList.add("active");
+        document.getElementById("modeOps").classList.remove("active");
       }});
-      const sorters = {{
-        "leak-desc": (a, b) => b.leak - a.leak,
-        "leak-asc": (a, b) => a.leak - b.leak,
-        "date-desc": (a, b) => b.date.localeCompare(a.date),
-        "date-asc": (a, b) => a.date.localeCompare(b.date),
-        "state-desc": (a, b) => b.state.localeCompare(a.state) || (b.leak - a.leak),
-      }};
-      return rows.sort(sorters[state.sort] || sorters["leak-desc"]);
-    }}
+      document.getElementById("modeOps").addEventListener("click", () => {{
+        document.body.classList.add("ops");
+        document.getElementById("modeOps").classList.add("active");
+        document.getElementById("modeExec").classList.remove("active");
+      }});
+      document.getElementById("toggleTheme").addEventListener("click", (e) => {{
+        document.body.classList.toggle("dark");
+        e.target.textContent = document.body.classList.contains("dark") ? "Light Mode" : "Dark Mode";
+      }});
+      document.getElementById("exportCsv").addEventListener("click", () => {{
+        const rows = filteredRows();
+        const header = "state,order_id,customer_id,category,channel,order_date,est_leak,days_idle";
+        const lines = rows.map((r) => [
+          r.state, r.order, r.customer, r.category, r.channel, r.date, r.leak, r.days_idle
+        ].map(csvCell).join(","));
+        const blob = new Blob([[header, ...lines].join("\n")], {{ type: "text/csv;charset=utf-8;" }});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "filtered_leakage_queue.csv";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }});
 
-    function render() {{
-      renderCategories();
-      const rows = filteredRows();
-      const leakSum = rows.reduce((s, r) => s + r.leak, 0);
-      const churned = rows.filter((r) => r.state === "Churned").length;
-      const rate = rows.length ? ((churned / rows.length) * 100).toFixed(1) : "0.0";
-
-      document.getElementById("kpiOrders").textContent = rows.length;
-      document.getElementById("kpiOrdersMeta").textContent = `of ${{DATA.orders_count}} total leakage records`;
-      document.getElementById("kpiLeak").textContent = fmtINR(leakSum);
-      document.getElementById("kpiChurn").textContent = `${{churned}} / ${{rows.length}}`;
-      document.getElementById("kpiChurnMeta").textContent = `${{rate}}% churned in view`;
-      document.getElementById("queueCount").textContent = `${{rows.length}} rows`;
-
-      queueBody.innerHTML = rows.map((r) => {{
-        const pill = r.state === "Churned"
-          ? '<span class="pill pill-warn">Churned</span>'
-          : '<span class="pill pill-ok">Active</span>';
-        return `<tr>
-          <td>${{pill}}</td>
-          <td class="mono">${{r.order}}</td>
-          <td class="mono">${{r.customer}}</td>
-          <td><span class="tag">${{r.category}}</span></td>
-          <td>${{r.channel}}</td>
-          <td>${{r.date}}</td>
-          <td class="num leak-amt">${{fmtINR(r.leak)}}</td>
-        </tr>`;
-      }}).join("") || '<tr><td colspan="7" style="text-align:center;padding:24px;">No matching rows.</td></tr>';
-    }}
-
-    searchInput.addEventListener("input", (e) => {{ state.q = e.target.value; render(); }});
-    categoryFilter.addEventListener("change", (e) => {{ state.category = e.target.value; render(); }});
-    stateFilter.addEventListener("change", (e) => {{ state.customerState = e.target.value; render(); }});
-    sortSelect.addEventListener("change", (e) => {{ state.sort = e.target.value; render(); }});
-
-    document.getElementById("resetBtn").addEventListener("click", () => {{
-      state.q = ""; state.category = ""; state.customerState = ""; state.sort = "leak-desc";
-      searchInput.value = ""; categoryFilter.value = ""; stateFilter.value = ""; sortSelect.value = "leak-desc";
       render();
-    }});
-
-    document.getElementById("modeExec").addEventListener("click", () => {{
-      document.body.classList.remove("ops");
-      document.getElementById("modeExec").classList.add("active");
-      document.getElementById("modeOps").classList.remove("active");
-    }});
-    document.getElementById("modeOps").addEventListener("click", () => {{
-      document.body.classList.add("ops");
-      document.getElementById("modeOps").classList.add("active");
-      document.getElementById("modeExec").classList.remove("active");
-    }});
-    document.getElementById("toggleTheme").addEventListener("click", (e) => {{
-      document.body.classList.toggle("dark");
-      e.target.textContent = document.body.classList.contains("dark") ? "Light Mode" : "Dark Mode";
-    }});
-    document.getElementById("exportCsv").addEventListener("click", () => {{
-      const rows = filteredRows();
-      const header = ["state,order_id,customer_id,category,channel,order_date,est_leak"];
-      const lines = rows.map((r) => [r.state, r.order, r.customer, r.category, r.channel, r.date, r.leak].join(","));
-      const blob = new Blob([header.concat(lines).join("\n")], {{ type: "text/csv;charset=utf-8;" }});
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "filtered_leakage_queue.csv";
-      a.click();
-    }});
-
-    render();
+    }}
   </script>
 </body>
 </html>
